@@ -1,0 +1,8 @@
+# data and local files never go in this public repo
+*.xlsx
+*.xlsm
+*.csv
+*.json
+!manifest.webmanifest
+!apps-script/appsscript.json
+.vscode/
