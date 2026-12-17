@@ -342,6 +342,7 @@ function render(background = false) {
   const focus = document.activeElement?.id;
   const sel = focus && document.activeElement.selectionStart;
   const app = document.getElementById('app');
+  app.dataset.screen = r.name;
   app.innerHTML = (SCREENS[r.name] || SCREENS.meals)(r.arg);
   if (focus && document.getElementById(focus)) {
     const el = document.getElementById(focus);

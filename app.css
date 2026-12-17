@@ -126,6 +126,14 @@ select.chip { appearance: none; padding-right: 32px; background: var(--card) url
 
 /* meal grid */
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+/* wider screens: the browsing screens fill the window, forms stay narrow */
+@media (min-width: 720px) {
+  #app[data-screen="meals"] { max-width: 1400px; padding-left: 32px; padding-right: 32px; }
+  #app[data-screen="week"] { max-width: 960px; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+  .chips { margin: 0; padding: 0; flex-wrap: wrap; }
+}
 .card { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
 .card > a { display: block; color: inherit; text-decoration: none; }
 .pic { width: 100%; aspect-ratio: 4 / 3; display: block; object-fit: cover; }
