@@ -20,6 +20,8 @@ const store = {
   },
 };
 
+// My sheet's script (not secret: it refuses anything without the key)
+const DEFAULT_API = 'https://script.google.com/macros/s/AKfycbwoYwJ__9tUM32euRDWpEPRBHj5hUsivRKSe7slwcYJBlmRZZWWYA2y5g6b3PRbrUHt/exec';
 const TYPES = ['Heavy', 'Light', 'Quick', 'Breakfast', 'Dessert'];
 const SWATCHES = ['#EBD3B5', '#EFE0BE', '#E8D6AE', '#E3C9B3', '#D8DEC2', '#F0CDBB', '#F2D9CC', '#DCDDC0', '#E6D2B8'];
 const EMPTY = { recipes: [], ingredients: [], categories: [], week: { recipes: [], weekly: true }, shop: { extras: [], ticked: [] }, lastHad: {} };
@@ -105,7 +107,12 @@ async function api(params, body) {
     ? { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }
     : {});
   if (!res.ok) throw new Error('Sheet replied ' + res.status);
-  const json = await res.json();
+  let json;
+  try {
+    json = await res.json();
+  } catch {
+    throw new Error("that web app URL isn't the Meals script: check Settings");
+  }
   if (json.error) throw new Error(json.error === 'bad key' ? 'Wrong key: check Settings' : json.error);
   return json;
 }
@@ -478,10 +485,10 @@ const SCREENS = {
   },
 
   settings() {
-    const c = config || { api: '', key: '' };
+    const c = config || { api: DEFAULT_API, key: '' };
     return `
       <div class="row">${config ? `<a class="icon-btn back" href="#meals" aria-label="Back">${ICON.back}</a>` : ''}<h1>Settings</h1></div>
-      ${config ? '' : '<p class="sub">Paste the web app URL and key from the Apps Script setup.</p>'}
+      ${config ? '' : '<p class="sub">Enter your key to connect to the sheet.</p>'}
       <form class="stack" style="gap:14px" data-submit="settings">
         <label class="stack"><span class="label">Web app URL</span><input class="input" name="api" type="url" required value="${esc(c.api)}" placeholder="https://script.google.com/macros/s/…/exec"></label>
         <label class="stack"><span class="label">Key</span><input class="input" name="key" required value="${esc(c.key)}" autocomplete="off"></label>
