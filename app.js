@@ -21,12 +21,12 @@ const store = {
 };
 
 // My sheet's script (not secret: it refuses anything without the key)
-const DEFAULT_API = 'https://script.google.com/macros/s/AKfycbwoYwJ__9tUM32euRDWpEPRBHj5hUsivRKSe7slwcYJBlmRZZWWYA2y5g6b3PRbrUHt/exec';
+const API = 'https://script.google.com/macros/s/AKfycbwoYwJ__9tUM32euRDWpEPRBHj5hUsivRKSe7slwcYJBlmRZZWWYA2y5g6b3PRbrUHt/exec';
 const TYPES = ['Heavy', 'Light', 'Quick', 'Breakfast', 'Dessert'];
 const SWATCHES = ['#EBD3B5', '#EFE0BE', '#E8D6AE', '#E3C9B3', '#D8DEC2', '#F0CDBB', '#F2D9CC', '#DCDDC0', '#E6D2B8'];
 const EMPTY = { recipes: [], ingredients: [], categories: [], week: { recipes: [], weekly: true }, shop: { extras: [], ticked: [] }, lastHad: {} };
 
-let config = store.get('config', null); // { api, key }
+let config = store.get('config', null); // { key }
 let snapshot = store.get('data', null); // last copy from the sheet
 let queue = store.get('queue', []); // changes not yet sent
 let lastSync = store.get('lastSync', null);
@@ -101,7 +101,7 @@ function scheduleSync(ms = 800) {
 }
 
 async function api(params, body) {
-  const url = new URL(config.api);
+  const url = new URL(API);
   Object.entries(params || {}).forEach(([k, v]) => url.searchParams.set(k, v));
   const res = await fetch(url, body
     ? { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }
@@ -485,12 +485,11 @@ const SCREENS = {
   },
 
   settings() {
-    const c = config || { api: DEFAULT_API, key: '' };
+    const c = config || { key: '' };
     return `
       <div class="row">${config ? `<a class="icon-btn back" href="#meals" aria-label="Back">${ICON.back}</a>` : ''}<h1>Settings</h1></div>
       ${config ? '' : '<p class="sub">Enter your key to connect to the sheet.</p>'}
       <form class="stack" style="gap:14px" data-submit="settings">
-        <label class="stack"><span class="label">Web app URL</span><input class="input" name="api" type="url" required value="${esc(c.api)}" placeholder="https://script.google.com/macros/s/…/exec"></label>
         <label class="stack"><span class="label">Key</span><input class="input" name="key" required value="${esc(c.key)}" autocomplete="off"></label>
         <button class="btn block">Save</button>
       </form>
@@ -677,9 +676,7 @@ const SUBMITS = {
     document.getElementById('extra')?.focus();
   },
   settings: (form) => {
-    const api = form.api.value.trim();
-    const key = form.key.value.trim();
-    config = { api, key };
+    config = { key: form.key.value.trim() };
     store.set('config', config);
     ui.error = '';
     location.hash = '#meals';
@@ -743,11 +740,11 @@ function openUrl(link) {
 // ---- start ----
 
 function start() {
-  // One-off setup link: …/#setup?api=<web app url>&key=<key> (after #, so the key never reaches a server)
+  // One-off setup link: …/#setup?key=<key> (after #, so the key never reaches a server)
   if (location.hash.startsWith('#setup?')) {
     const s = new URLSearchParams(location.hash.slice(7));
-    if (s.get('api') && s.get('key')) {
-      config = { api: s.get('api'), key: s.get('key') };
+    if (s.get('key')) {
+      config = { key: s.get('key') };
       store.set('config', config);
     }
     history.replaceState(null, '', location.pathname + '#meals');

@@ -16,6 +16,6 @@ Recipes, Ingredients, Categories hold the data. The script adds Week, Shop, Sett
 2. **Script**: Extensions › Apps Script. Paste `Code.gs`. In Project Settings tick *Show "appsscript.json"*, then paste `appsscript.json`. Save.
 3. **Key**: pick `setup` in the function list › Run › allow access (Advanced › Go to … if Google warns). Copy the key from the log.
 4. **Deploy**: Deploy › New deployment › Web app; Execute as *Me*; Who has access *Anyone*. Copy the web app URL.
-5. **Phone**: open `https://nilesallen.github.io/meals/#setup?api=<URL>&key=<KEY>` in Chrome (or enter them in Settings), then ⋮ › *Install app*.
+5. **Phone**: open https://nilesallen.github.io/meals/ in Chrome, enter the key, then ⋮ › *Add to Home screen* › *Install*. (The web app URL is set in `app.js`; update it there if the script is ever redeployed as a new deployment.)
 
 After changing `Code.gs`: Deploy › Manage deployments › edit › *New version* (keeps the same URL).
