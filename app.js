@@ -31,7 +31,7 @@ let snapshot = store.get('data', null); // last copy from the sheet
 let queue = store.get('queue', []); // changes not yet sent
 let lastSync = store.get('lastSync', null);
 let data = EMPTY; // snapshot + queued changes
-const ui = { type: 'All', cuisine: '', q: '', lately: false, checkOpen: false, form: null, syncing: false, error: '' };
+const ui = { type: 'All', cuisine: '', q: '', checkOpen: false, form: null, syncing: false, error: '' };
 
 // ---- local copy of the sheet's changes (mirrors apps-script/Code.gs OPS) ----
 
@@ -390,7 +390,6 @@ const SCREENS = {
           <option value="">Cuisine: Any</option>
           ${cuisines().map((c) => `<option ${ui.cuisine === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
         </select>
-        <button class="chip" data-act="lately" aria-pressed="${ui.lately}">Not had lately</button>
       </div>
       <div id="grid">${mealsGrid()}</div>`;
   },
@@ -505,7 +504,6 @@ function mealsGrid() {
     (ui.type === 'All' || r.type === ui.type) &&
     (!ui.cuisine || r.cuisine === ui.cuisine) &&
     (!q || lc(r.name).includes(q) || r.ingredients.some((i) => lc(i).includes(q))));
-  if (ui.lately) list = [...list].sort((a, b) => (data.lastHad[a.name] || '').localeCompare(data.lastHad[b.name] || ''));
   if (!list.length) return `<p class="empty-state">${data.recipes.length ? 'No meals match.' : 'No recipes yet.'}</p>`;
   return `<div class="grid">${list.map(card).join('')}</div>`;
 }
@@ -566,7 +564,6 @@ function ingOptions() {
 
 const ACTIONS = {
   type: (el) => { ui.type = el.dataset.v; render(); },
-  lately: () => { ui.lately = !ui.lately; render(); },
   toggleWeek: (el) => {
     const n = el.dataset.name;
     const recipes = inWeek(n) ? data.week.recipes.filter((x) => x !== n) : [...data.week.recipes, n];
