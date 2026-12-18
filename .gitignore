@@ -7,3 +7,4 @@
 !apps-script/appsscript.json
 .vscode/
 .env
+__pycache__/
