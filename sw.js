@@ -1,7 +1,6 @@
 // Keeps the app working offline. Bump VERSION whenever a shell file changes.
-const VERSION = 'v6';
-const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
-const FONTS = 'meals-fonts';
+const VERSION = 'v7';
+const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'bg.svg', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open('meals-' + VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -17,14 +16,6 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
 
-  // Google Fonts: cache forever once fetched
-  if (url.host === 'fonts.googleapis.com' || url.host === 'fonts.gstatic.com') {
-    e.respondWith(caches.open(FONTS).then((c) => c.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {
-      c.put(e.request, res.clone());
-      return res;
-    }))));
-    return;
-  }
 
   if (url.origin !== location.origin) return; // the sheet's API always goes to the network
 

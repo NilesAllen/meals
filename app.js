@@ -23,7 +23,8 @@ const store = {
 // My sheet's script (not secret: it refuses anything without the key)
 const API = 'https://script.google.com/macros/s/AKfycbwoYwJ__9tUM32euRDWpEPRBHj5hUsivRKSe7slwcYJBlmRZZWWYA2y5g6b3PRbrUHt/exec';
 const TYPES = ['Heavy', 'Light', 'Quick', 'Breakfast', 'Dessert'];
-const SWATCHES = ['#EBD3B5', '#EFE0BE', '#E8D6AE', '#E3C9B3', '#D8DEC2', '#F0CDBB', '#F2D9CC', '#DCDDC0', '#E6D2B8'];
+// placeholder colours: the background's bands, softened
+const SWATCHES = ['#ffe3b8', '#c9e2f9', '#ffc9b6', '#e2d2fb', '#d3f4f8', '#ffd5bb'];
 const EMPTY = { recipes: [], ingredients: [], categories: [], week: { recipes: [], weekly: true }, shop: { extras: [], ticked: [] }, lastHad: {} };
 
 let config = store.get('config', null); // { key }
@@ -295,8 +296,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const enc = encodeURIComponent;
 
 const ICON = {
-  check: (c = '#fff', s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>`,
-  plus: (c = '#1C1917', s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`,
+  check: (c = 'currentColor', s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>`,
+  plus: (c = 'currentColor', s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`,
   x: (s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`,
   search: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#57534E" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
   back: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
@@ -413,7 +414,7 @@ const SCREENS = {
       ${pic(r, 'hero')}
       <div><h1>${esc(r.name)}</h1><p class="sub">${esc(subline(r))}${r.status === 'Idea' ? ' · Idea' : ''}${had ? ' · last had ' + esc(niceDate(had)) : ''}</p></div>
       <div class="row" style="flex-wrap:wrap">
-        <button class="btn ${on ? 'secondary' : ''}" data-act="toggleWeek" data-name="${esc(r.name)}">${on ? ICON.check('#C2410C', 18) + 'In this week' : ICON.plus('#fff', 18) + 'Add to this week'}</button>
+        <button class="btn ${on ? 'secondary' : ''}" data-act="toggleWeek" data-name="${esc(r.name)}">${on ? ICON.check('currentColor', 18) + 'In this week' : ICON.plus('currentColor', 18) + 'Add to this week'}</button>
         ${r.link ? `<a class="btn secondary" href="${esc(openUrl(r.link))}" target="_blank" rel="noopener">${ICON.link}${/instagram\.com/.test(r.link) ? 'Open in Instagram' : 'Open link'}</a>` : ''}
       </div>
       ${r.ingredients.length ? `<div class="stack"><div class="label">Ingredients</div><div class="chips wrap">${r.ingredients.map((i) => `<span class="tag plain">${esc(i)}</span>`).join('')}</div></div>` : ''}
@@ -455,7 +456,7 @@ const SCREENS = {
       </div>
       <form class="field" data-submit="extra" style="padding-right:4px">
         <input id="extra" type="text" placeholder="Add an extra item, e.g. ketchup" aria-label="Add an extra item" autocomplete="off" list="ing-list">
-        <button class="icon-btn" style="width:36px;height:36px;border-radius:10px;background:#1C1917" aria-label="Add item">${ICON.plus('#fff', 18)}</button>
+        <button class="icon-btn add-extra" aria-label="Add item">${ICON.plus('currentColor', 18)}</button>
         <datalist id="ing-list">${data.ingredients.map((i) => `<option value="${esc(i.name)}">`).join('')}</datalist>
       </form>
       ${s.sections.map((sec) => `<div>
@@ -563,7 +564,7 @@ function ingOptions() {
     .sort((a, b) => lc(b.name).startsWith(q) - lc(a.name).startsWith(q) || a.name.localeCompare(b.name)).slice(0, 6);
   const exact = data.ingredients.some((i) => lc(i.name) === q);
   return hits.map((i) => `<button class="opt" data-act="addIng" data-name="${esc(i.name)}"><span>${esc(i.name)}</span><span class="small">${esc(i.category)}</span></button>`).join('') +
-    (exact ? '' : `<button class="opt new" data-act="newIng">${ICON.plus('#C2410C', 16)}New ingredient "${esc(f.query.trim())}"</button>`);
+    (exact ? '' : `<button class="opt new" data-act="newIng">${ICON.plus('currentColor', 16)}New ingredient "${esc(f.query.trim())}"</button>`);
 }
 
 // ---- actions ----

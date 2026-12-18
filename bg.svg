@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+<filter id="b" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="34"/></filter>
+<rect width="1600" height="1000" fill="#a8dcef"/>
+<g filter="url(#b)"><g fill="none" transform="rotate(24 800 500)">
+<path d="M-500 -937 C 100 -1357, 700 -645, 1200 -851 S 1900 -1292, 2300 -1010" stroke="#ffd98c" stroke-width="176"/>
+<path d="M-500 -842 C 100 -1274, 700 -618, 1200 -643 S 1900 -1050, 2300 -868" stroke="#84bff3" stroke-width="86"/>
+<path d="M-500 -791 C 100 -1076, 700 -748, 1200 -677 S 1900 -924, 2300 -787" stroke="#ff8a64" stroke-width="56"/>
+<path d="M-500 -685 C 100 -982, 700 -780, 1200 -539 S 1900 -758, 2300 -645" stroke="#c4a3f6" stroke-width="240"/>
+<path d="M-500 -559 C 100 -777, 700 -494, 1200 -500 S 1900 -688, 2300 -631" stroke="#a6ecf3" stroke-width="110"/>
+<path d="M-500 -483 C 100 -564, 700 -504, 1200 -292 S 1900 -693, 2300 -559" stroke="#ffaa72" stroke-width="101"/>
+<path d="M-500 -384 C 100 -572, 700 -380, 1200 -160 S 1900 -431, 2300 -487" stroke="#a6ecf3" stroke-width="175"/>
+<path d="M-500 -277 C 100 -544, 700 -402, 1200 -192 S 1900 -249, 2300 -485" stroke="#ffd98c" stroke-width="121"/>
+<path d="M-500 -180 C 100 -299, 700 -146, 1200 -168 S 1900 -23, 2300 -371" stroke="#a6ecf3" stroke-width="150"/>
+<path d="M-500 -112 C 100 -121, 700 -120, 1200 26 S 1900 -3, 2300 -349" stroke="#c4a3f6" stroke-width="40"/>
+<path d="M-500 -1 C 100 -76, 700 -33, 1200 52 S 1900 195, 2300 -24" stroke="#a6ecf3" stroke-width="268"/>
+<path d="M-500 110 C 100 -95, 700 190, 1200 47 S 1900 179, 2300 -17" stroke="#ffaa72" stroke-width="39"/>
+<path d="M-500 226 C 100 194, 700 423, 1200 231 S 1900 349, 2300 124" stroke="#c4a3f6" stroke-width="284"/>
+<path d="M-500 346 C 100 318, 700 453, 1200 253 S 1900 584, 2300 256" stroke="#84bff3" stroke-width="49"/>
+<path d="M-500 381 C 100 373, 700 596, 1200 351 S 1900 413, 2300 227" stroke="#ff8a64" stroke-width="48"/>
+<path d="M-500 433 C 100 420, 700 464, 1200 409 S 1900 605, 2300 319" stroke="#84bff3" stroke-width="98"/>
+<path d="M-500 500 C 100 483, 700 581, 1200 488 S 1900 528, 2300 561" stroke="#ffd98c" stroke-width="87"/>
+<path d="M-500 593 C 100 519, 700 695, 1200 457 S 1900 721, 2300 642" stroke="#a6ecf3" stroke-width="173"/>
+<path d="M-500 690 C 100 681, 700 797, 1200 685 S 1900 860, 2300 629" stroke="#ffaa72" stroke-width="96"/>
+<path d="M-500 796 C 100 787, 700 942, 1200 945 S 1900 1005, 2300 744" stroke="#ffd98c" stroke-width="197"/>
+<path d="M-500 920 C 100 1010, 700 1092, 1200 977 S 1900 1214, 2300 753" stroke="#ffaa72" stroke-width="147"/>
+<path d="M-500 1042 C 100 1257, 700 1197, 1200 927 S 1900 1376, 2300 877" stroke="#ff8a64" stroke-width="195"/>
+<path d="M-500 1144 C 100 1383, 700 1331, 1200 1057 S 1900 1278, 2300 1119" stroke="#ffaa72" stroke-width="88"/>
+<path d="M-500 1229 C 100 1365, 700 1499, 1200 1238 S 1900 1219, 2300 1094" stroke="#a6ecf3" stroke-width="146"/>
+<path d="M-500 1371 C 100 1568, 700 1710, 1200 1426 S 1900 1318, 2300 1292" stroke="#ffaa72" stroke-width="249"/>
+<path d="M-500 1474 C 100 1620, 700 1846, 1200 1492 S 1900 1552, 2300 1520" stroke="#ffd98c" stroke-width="37"/>
+<path d="M-500 1570 C 100 1618, 700 1844, 1200 1687 S 1900 1488, 2300 1677" stroke="#ffaa72" stroke-width="230"/>
+<path d="M-500 1702 C 100 1838, 700 2012, 1200 1669 S 1900 1536, 2300 1781" stroke="#84bff3" stroke-width="137"/>
+<path d="M-500 1774 C 100 1767, 700 1983, 1200 1821 S 1900 1675, 2300 1774" stroke="#a6ecf3" stroke-width="62"/>
+<path d="M-500 1891 C 100 1748, 700 1941, 1200 1781 S 1900 1697, 2300 1877" stroke="#c4a3f6" stroke-width="263"/>
+<path d="M-500 2038 C 100 1883, 700 2220, 1200 1994 S 1900 1808, 2300 1958" stroke="#ff8a64" stroke-width="144"/>
+<path d="M-500 2191 C 100 2090, 700 2436, 1200 2294 S 1900 2162, 2300 2258" stroke="#c4a3f6" stroke-width="283"/>
+<path d="M-500 2316 C 100 2212, 700 2431, 1200 2442 S 1900 2274, 2300 2273" stroke="#ffaa72" stroke-width="65"/>
+<path d="M-500 2407 C 100 2379, 700 2446, 1200 2418 S 1900 2264, 2300 2367" stroke="#a6ecf3" stroke-width="189"/>
+</g></g>
+</svg>
