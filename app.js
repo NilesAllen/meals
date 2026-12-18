@@ -32,7 +32,8 @@ let snapshot = store.get('data', null); // last copy from the sheet
 let queue = store.get('queue', []); // changes not yet sent
 let lastSync = store.get('lastSync', null);
 let data = EMPTY; // snapshot + queued changes
-const ui = { type: 'All', cuisine: '', q: '', checkOpen: false, form: null, syncing: false, error: '' };
+const SORTS = { az: 'A–Z', za: 'Z–A', type: 'Type', cuisine: 'Cuisine', newest: 'Newest' };
+const ui = { type: 'All', cuisine: '', q: '', sort: SORTS[store.get('sort')] ? store.get('sort') : 'az', open: '', checkOpen: false, form: null, syncing: false, error: '' };
 
 // ---- local copy of the sheet's changes (mirrors apps-script/Code.gs OPS) ----
 
@@ -184,6 +185,13 @@ async function loadPhotos() {
   photosAgain = false;
   try {
     const cache = await caches.open(PHOTO_CACHE);
+    // let go of saved photos no recipe uses any more (replaced or removed)
+    const live = new Set([...data.recipes.map((r) => r.photo), ...queue.map((o) => o.id)].filter(Boolean));
+    if (data.recipes.length) {
+      for (const req of await cache.keys()) {
+        if (!live.has(req.url.split('/photo/')[1])) cache.delete(req);
+      }
+    }
     const missing = [];
     for (const r of data.recipes) {
       if (!r.photo || photoUrls[r.photo]) continue;
@@ -228,16 +236,15 @@ function showPhotos() {
   });
 }
 
+// The whole picture, longest side 1000px (cards crop it to 4:3 on screen; the enlarged view shows all of it)
 function resizePhoto(file) {
   return createImageBitmap(file).then((bmp) => {
-    const W = 800, H = 600;
-    const scale = Math.max(W / bmp.width, H / bmp.height);
-    const w = bmp.width * scale, h = bmp.height * scale;
+    const scale = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
     const canvas = document.createElement('canvas');
-    canvas.width = W;
-    canvas.height = H;
-    canvas.getContext('2d').drawImage(bmp, (W - w) / 2, (H - h) / 2, w, h);
-    return canvas.toDataURL('image/jpeg', 0.72).split(',')[1];
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.75).split(',')[1];
   });
 }
 
@@ -309,7 +316,7 @@ const ICON = {
   x: (s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`,
   search: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#57534E" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
   back: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
-  down: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#57534E" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+  down: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
   gear: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   copy: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
   link: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>',
@@ -398,12 +405,10 @@ const SCREENS = {
           <a class="icon-btn" href="#settings" aria-label="Settings">${ICON.gear}</a></div>
       </div>
       <label class="field">${ICON.search}<input id="q" type="search" placeholder="Search meals or ingredients" value="${esc(ui.q)}" data-input="search" aria-label="Search meals or ingredients"></label>
-      <div class="chips">${['All', ...TYPES].map((t) => `<button class="chip" data-act="type" data-v="${t}" aria-pressed="${ui.type === t}">${t}</button>`).join('')}</div>
-      <div class="chips">
-        <select class="chip" data-change="cuisine" aria-label="Cuisine">
-          <option value="">Cuisine: Any</option>
-          ${cuisines().map((c) => `<option ${ui.cuisine === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
-        </select>
+      <div class="scroller"><div class="seg">${['All', ...TYPES].map((t) => `<button data-act="type" data-v="${t}" aria-pressed="${ui.type === t}">${t}</button>`).join('')}</div></div>
+      <div class="row">
+        ${menu('cuisine', 'Cuisine: ' + (ui.cuisine || 'Any'), [['', 'Any'], ...cuisines().map((c) => [c, c])], ui.cuisine)}
+        ${menu('sort', 'Sort: ' + SORTS[ui.sort], Object.entries(SORTS), ui.sort)}
       </div>
       <div id="grid">${mealsGrid()}</div>`;
   },
@@ -512,6 +517,16 @@ const SCREENS = {
   },
 };
 
+// A dropdown in the app's style (the browser's own list looked out of place): a button, and when open a list
+function menu(id, label, options, current, wide = false) {
+  const open = ui.open === id;
+  return `<div class="menu${wide ? ' wide' : ''}">
+    <button class="menu-btn" data-act="menu" data-menu="${id}" aria-haspopup="listbox" aria-expanded="${open}">${esc(label)}${ICON.down}</button>
+    ${open ? `<div class="menu-list" role="listbox">${options.map(([v, text]) =>
+      `<button role="option" data-act="pick" data-menu="${id}" data-v="${esc(v)}" aria-selected="${v === current}">${esc(text)}</button>`).join('')}</div>` : ''}
+  </div>`;
+}
+
 function mealsGrid() {
   const q = lc(ui.q.trim());
   let list = data.recipes.filter((r) =>
@@ -519,6 +534,16 @@ function mealsGrid() {
     (!ui.cuisine || r.cuisine === ui.cuisine) &&
     (!q || lc(r.name).includes(q) || r.ingredients.some((i) => lc(i).includes(q))));
   if (!list.length) return `<p class="empty-state">${data.recipes.length ? 'No meals match.' : 'No recipes yet.'}</p>`;
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  const rank = (r) => { const i = TYPES.indexOf(r.type); return i < 0 ? TYPES.length : i; };
+  const sorts = {
+    az: byName,
+    za: (a, b) => byName(b, a),
+    type: (a, b) => rank(a) - rank(b) || byName(a, b),
+    cuisine: (a, b) => (a.cuisine || '~').localeCompare(b.cuisine || '~') || byName(a, b),
+    newest: (a, b) => data.recipes.indexOf(b) - data.recipes.indexOf(a),   // the sheet's newest rows are at the bottom
+  };
+  list.sort(sorts[ui.sort] || byName);
   return `<div class="grid">${list.map(card).join('')}</div>`;
 }
 
@@ -542,13 +567,9 @@ function recipeForm() {
     <label class="stack"><span class="label">Name</span><input id="f-name" class="input" value="${esc(f.name)}" data-input="form" data-field="name" autocomplete="off"></label>
     <label class="stack"><span class="label">Link (Instagram reel or web page)</span><input id="f-link" class="input" type="url" value="${esc(f.link)}" data-input="form" data-field="link" placeholder="https://www.instagram.com/reel/…"></label>
     <div class="stack"><div class="label">Type</div>
-      <div class="chips wrap">${TYPES.map((t) => `<button class="chip" data-act="formType" data-v="${t}" aria-pressed="${f.type === t}">${t}</button>`).join('')}</div></div>
-    <label class="stack"><span class="label">Cuisine</span>
-      <select class="select" data-change="formCuisine">
-        <option value="">None</option>
-        ${cs.map((c) => `<option ${f.cuisine === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
-        <option value="__new">New cuisine…</option>
-      </select></label>
+      <div class="scroller"><div class="seg">${TYPES.map((t) => `<button data-act="formType" data-v="${t}" aria-pressed="${f.type === t}">${t}</button>`).join('')}</div></div></div>
+    <div class="stack"><span class="label">Cuisine</span>
+      ${menu('formCuisine', f.cuisine || 'None', [['', 'None'], ...cs.map((c) => [c, c]), ['__new', 'New cuisine…']], f.cuisine, true)}</div>
     <div class="stack"><label class="label" for="f-ing">Ingredients</label>
       ${f.ingredients.length ? `<div class="chips wrap">${f.ingredients.map((i) => `<span class="tag">${esc(i)}<button data-act="unIng" data-name="${esc(i)}" aria-label="Remove ${esc(i)}">${ICON.x(14)}</button></span>`).join('')}</div>` : ''}
       <div class="typeahead"><input id="f-ing" value="${esc(f.query)}" data-input="ingQuery" placeholder="Type an ingredient" autocomplete="off"><div id="ing-opts">${ingOptions()}</div></div>
@@ -646,6 +667,21 @@ const ACTIONS = {
     location.hash = '#meals';
   },
   syncNow: () => { ui.error = ''; sync(); },
+  menu: (el) => { ui.open = ui.open === el.dataset.menu ? '' : el.dataset.menu; render(); },
+  pick: (el) => {
+    const v = el.dataset.v;
+    ui.open = '';
+    if (el.dataset.menu === 'cuisine') ui.cuisine = v;
+    if (el.dataset.menu === 'sort') { ui.sort = v; store.set('sort', v); }
+    if (el.dataset.menu === 'formCuisine') {
+      if (v !== '__new') ui.form.cuisine = v;
+      else {
+        const c = (prompt('New cuisine') || '').trim();
+        if (c) ui.form.cuisine = c[0].toUpperCase() + c.slice(1);
+      }
+    }
+    render();
+  },
   zoom: (el) => {
     const url = photoUrls[el.dataset.photoId];
     if (!url) return;
@@ -663,16 +699,6 @@ const INPUTS = {
 };
 
 const CHANGES = {
-  cuisine: (el) => { ui.cuisine = el.value; render(); },
-  formCuisine: (el) => {
-    if (el.value === '__new') {
-      const c = (prompt('New cuisine') || '').trim();
-      ui.form.cuisine = c ? c[0].toUpperCase() + c.slice(1) : ui.form.cuisine;
-      render();
-    } else {
-      ui.form.cuisine = el.value;
-    }
-  },
   photo: async (el) => {
     const file = el.files[0];
     if (!file) return;
@@ -706,6 +732,10 @@ const SUBMITS = {
 };
 
 document.addEventListener('click', (e) => {
+  if (ui.open && !e.target.closest('.menu')) {
+    ui.open = '';
+    render();
+  }
   const el = e.target.closest('[data-act]');
   if (el) ACTIONS[el.dataset.act]?.(el, e);
 });
@@ -786,7 +816,11 @@ function start() {
   sync();
 
   window.addEventListener('hashchange', () => { window.scrollTo(0, 0); ACTIONS.unzoom(); render(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') ACTIONS.unzoom(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    ACTIONS.unzoom();
+    if (ui.open) { ui.open = ''; render(); }
+  });
   // the wrapped site's moving background, on a computer only (on a phone it would cost battery for little)
   if (matchMedia('(hover: hover) and (pointer: fine) and (min-width: 900px)').matches) {
     const s = document.createElement('script');

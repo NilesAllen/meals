@@ -119,12 +119,13 @@ function getAll_() {
 }
 
 function getPhotos_(ids) {
-  const want = new Set(ids);
+  // read the id column, then only the rows asked for (reading every photo each time was slow)
   const out = {};
   const sheet = sheet_('Photos');
-  if (sheet.getLastRow() < 2) return out;
-  sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues().forEach((row) => {
-    if (want.has(String(row[0]))) out[row[0]] = row.slice(2).join('');
+  const all = column_(sheet, 1);
+  ids.forEach((id) => {
+    const i = all.indexOf(id);
+    if (i >= 0) out[id] = sheet.getRange(i + 2, 3, 1, sheet.getLastColumn() - 2).getValues()[0].join('');
   });
   return out;
 }

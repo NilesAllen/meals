@@ -115,6 +115,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, help="only make this many new photos")
     ap.add_argument("--upload", action="store_true", help="upload saved photos for recipes that have none in the sheet")
+    ap.add_argument("--replace", action="store_true", help="with --upload: also replace photos already in the sheet")
     ap.add_argument("--model", default="gemini-2.5-flash-image")
     args = ap.parse_args()
 
@@ -131,7 +132,7 @@ def main():
         for f in sorted(PHOTOS.glob("*.jpg")):
             if f.name not in known:
                 print(f"NO RECIPE CALLED {f.stem!r}: check the name in photo_map.txt")
-        ready = [r for r in todo if (PHOTOS / filename(r["name"])).exists()]
+        ready = [r for r in (data["recipes"] if args.replace else todo) if (PHOTOS / filename(r["name"])).exists()]
         for i in range(0, len(ready), 4):
             ops = [{"op": "setPhoto", "id": f"p{int(time.time() * 1000):x}{j}", "recipe": r["name"],
                     "data": base64.b64encode((PHOTOS / filename(r["name"])).read_bytes()).decode()}
@@ -139,7 +140,7 @@ def main():
             res = http(API, {"key": meals_key, "ops": ops})
             for op, result in zip(ops, res.get("results", [])):
                 print(("uploaded " if result["ok"] else "FAILED ") + op["recipe"], result.get("error", ""))
-        print(f"{len(ready)} uploaded; {len(todo) - len(ready)} still without a photo")
+        print(f"{len(ready)} uploaded; {len([r for r in todo if r not in ready])} still without a photo")
         return
 
     gemini_key = env.get("GEMINI_API_KEY") or sys.exit("Add GEMINI_API_KEY to .env")
