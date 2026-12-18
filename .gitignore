@@ -6,3 +6,4 @@
 !manifest.webmanifest
 !apps-script/appsscript.json
 .vscode/
+.env
