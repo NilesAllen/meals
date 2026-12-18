@@ -1,5 +1,5 @@
 // Keeps the app working offline. Bump VERSION whenever a shell file changes.
-const VERSION = 'v5';
+const VERSION = 'v6';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 const FONTS = 'meals-fonts';
 

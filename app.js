@@ -189,11 +189,17 @@ async function loadPhotos() {
     if (config && navigator.onLine) {
       const pending = new Set(queue.filter((o) => o.op === 'setPhoto').map((o) => o.id));
       const ids = missing.filter((id) => !pending.has(id));
-      for (let i = 0; i < ids.length; i += 8) {
-        const { photos } = await api({ key: config.key, action: 'photos', ids: ids.slice(i, i + 8).join(',') });
-        for (const [id, b64] of Object.entries(photos)) await cachePhoto(id, b64);
-        showPhotos();
-      }
+      const batches = [];
+      for (let i = 0; i < ids.length; i += 6) batches.push(ids.slice(i, i + 6));
+      // a few requests at once: each one takes the script a couple of seconds
+      const worker = async () => {
+        while (batches.length) {
+          const { photos } = await api({ key: config.key, action: 'photos', ids: batches.shift().join(',') });
+          for (const [id, b64] of Object.entries(photos)) await cachePhoto(id, b64);
+          showPhotos();
+        }
+      };
+      await Promise.all([worker(), worker(), worker(), worker()]);
     }
   } catch { /* try again next sync */ }
   loadingPhotos = false;
