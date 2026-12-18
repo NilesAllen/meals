@@ -66,6 +66,11 @@ function applyOp(d, op) {
       if (r) r.photo = op.id;
       break;
     }
+    case 'removePhoto': {
+      const r = d.recipes.find((x) => x.name === op.recipe);
+      if (r) r.photo = '';
+      break;
+    }
     case 'setWeek':
       d.week = { recipes: [...op.recipes], weekly: op.weekly };
       break;
@@ -146,7 +151,7 @@ async function sync() {
 }
 
 function describe(op) {
-  return { saveRecipe: 'Recipe ' + op.recipe?.name, setPhoto: 'Photo', addIngredient: 'Ingredient ' + op.name }[op.op] || op.op;
+  return { saveRecipe: 'Recipe ' + op.recipe?.name, setPhoto: 'Photo', removePhoto: 'Removing photo', addIngredient: 'Ingredient ' + op.name }[op.op] || op.op;
 }
 
 // ---- photos: kept in the sheet, cached on the phone ----
@@ -208,6 +213,9 @@ async function loadPhotos() {
 }
 
 function showPhotos() {
+  // the edit form opened before its photo had loaded: draw it again now that it has
+  const f = ui.form;
+  if (route().name === 'edit' && f?.photo && photoUrls[f.photo] && !f.newPhoto && !f.removePhoto && !document.querySelector('.photo-slot img')) render();
   document.querySelectorAll('[data-photo]').forEach((el) => {
     const url = photoUrls[el.dataset.photo];
     if (url && el.tagName !== 'IMG') {
@@ -280,7 +288,7 @@ function suggestions() {
   const buying = new Set(weekRecipes().flatMap((r) => r.ingredients).filter((n) => !isStaple(n)).map(lc));
   if (!buying.size) return [];
   return data.recipes
-    .filter((r) => !inWeek(r.name) && r.status !== 'Idea')
+    .filter((r) => !inWeek(r.name))
     .map((r) => {
       const shared = r.ingredients.filter((n) => buying.has(lc(n)));
       return { r, shared, score: shared.reduce((s, n) => s + 1 / freq.get(lc(n)), 0) };
@@ -326,7 +334,6 @@ function card(r) {
   return `<div class="card">
     <a href="#recipe/${enc(r.name)}">${pic(r, 'pic')}
       <div class="meta"><div class="title">${esc(r.name)}</div><div class="small">${esc(subline(r)) || '&nbsp;'}</div></div></a>
-    ${r.status === 'Idea' ? '<span class="idea">Idea</span>' : ''}
     <button class="pick" data-act="toggleWeek" data-name="${esc(r.name)}" aria-pressed="${on}" aria-label="${on ? 'Remove ' + esc(r.name) + ' from' : 'Add ' + esc(r.name) + ' to'} this week">${on ? ICON.check() : ICON.plus()}</button>
   </div>`;
 }
@@ -412,7 +419,7 @@ const SCREENS = {
         <a class="btn secondary" href="#edit/${enc(r.name)}">Edit</a>
       </div>
       ${pic(r, 'hero')}
-      <div><h1>${esc(r.name)}</h1><p class="sub">${esc(subline(r))}${r.status === 'Idea' ? ' · Idea' : ''}${had ? ' · last had ' + esc(niceDate(had)) : ''}</p></div>
+      <div><h1>${esc(r.name)}</h1><p class="sub">${esc(subline(r))}${had ? ' · last had ' + esc(niceDate(had)) : ''}</p></div>
       <div class="row" style="flex-wrap:wrap">
         <button class="btn ${on ? 'secondary' : ''}" data-act="toggleWeek" data-name="${esc(r.name)}">${on ? ICON.check('currentColor', 18) + 'In this week' : ICON.plus('currentColor', 18) + 'Add to this week'}</button>
         ${r.link ? `<a class="btn secondary" href="${esc(openUrl(r.link))}" target="_blank" rel="noopener">${ICON.link}${/instagram\.com/.test(r.link) ? 'Open in Instagram' : 'Open link'}</a>` : ''}
@@ -521,7 +528,7 @@ function blankForm() {
 
 function recipeForm() {
   const f = ui.form;
-  const photoSrc = f.newPhoto ? 'data:image/jpeg;base64,' + f.newPhoto : photoUrls[f.photo];
+  const photoSrc = f.newPhoto ? 'data:image/jpeg;base64,' + f.newPhoto : f.removePhoto ? '' : photoUrls[f.photo];
   const cs = cuisines();
   if (f.cuisine && !cs.includes(f.cuisine)) cs.push(f.cuisine);
   return `
@@ -530,7 +537,8 @@ function recipeForm() {
       <button class="btn" data-act="save">Save</button>
     </div>
     <label class="photo-slot ${photoSrc ? 'has' : ''}">${photoSrc ? `<img src="${photoSrc}" alt="">` : 'Add photo'}
-      <input type="file" accept="image/*" data-change="photo" aria-label="Add photo"></label>
+      <input type="file" accept="image/*" data-change="photo" aria-label="${photoSrc ? 'Change photo' : 'Add photo'}"></label>
+    ${photoSrc ? '<button class="btn secondary" data-act="removePhoto" style="align-self:flex-start">Remove photo</button>' : ''}
     <label class="stack"><span class="label">Name</span><input id="f-name" class="input" value="${esc(f.name)}" data-input="form" data-field="name" autocomplete="off"></label>
     <label class="stack"><span class="label">Link (Instagram reel or web page)</span><input id="f-link" class="input" type="url" value="${esc(f.link)}" data-input="form" data-field="link" placeholder="https://www.instagram.com/reel/…"></label>
     <div class="stack"><div class="label">Type</div>
@@ -546,8 +554,6 @@ function recipeForm() {
       <div class="typeahead"><input id="f-ing" value="${esc(f.query)}" data-input="ingQuery" placeholder="Type an ingredient" autocomplete="off"><div id="ing-opts">${ingOptions()}</div></div>
     </div>
     <label class="stack"><span class="label">Notes</span><textarea id="f-notes" class="textarea" data-input="form" data-field="notes">${esc(f.notes)}</textarea></label>
-    <label class="panel"><span class="grow"><span class="title" style="display:block">Just an idea</span><span class="small">Not tried yet; left out of suggestions</span></span>
-      <button class="switch" role="switch" aria-checked="${f.status === 'Idea'}" data-act="formIdea" aria-label="Just an idea"></button></label>
     ${f.original ? '<button class="btn danger block" data-act="delete">Delete recipe</button>' : ''}`;
 }
 
@@ -604,7 +610,7 @@ const ACTIONS = {
     }
   },
   formType: (el) => { ui.form.type = ui.form.type === el.dataset.v ? '' : el.dataset.v; render(); },
-  formIdea: (el, e) => { e.preventDefault(); ui.form.status = ui.form.status === 'Idea' ? 'Active' : 'Idea'; render(); },
+  removePhoto: () => { ui.form.newPhoto = ''; ui.form.removePhoto = true; render(); },
   addIng: (el) => { ui.form.ingredients.push(el.dataset.name); ui.form.query = ''; render(); document.getElementById('f-ing')?.focus(); },
   unIng: (el) => { ui.form.ingredients = ui.form.ingredients.filter((i) => i !== el.dataset.name); render(); },
   newIng: () => { ui.form.newIng = ui.form.query.trim().replace(/,/g, ''); ui.form.newIng = ui.form.newIng[0].toUpperCase() + ui.form.newIng.slice(1); render(); },
@@ -623,6 +629,7 @@ const ACTIONS = {
     if (name !== f.original && recipeByName(name)) return toast(`"${name}" already exists`);
     const recipe = { name, type: f.type, cuisine: f.cuisine, ingredients: f.ingredients, notes: f.notes.trim(), link: cleanLink(f.link), status: f.status };
     act({ op: 'saveRecipe', original: f.original, recipe });
+    if (f.removePhoto && !f.newPhoto && f.photo) act({ op: 'removePhoto', recipe: name });
     if (f.newPhoto) {
       const id = 'p' + Date.now().toString(36);
       cachePhoto(id, f.newPhoto).then(() => render());
@@ -663,6 +670,7 @@ const CHANGES = {
     if (!file) return;
     try {
       ui.form.newPhoto = await resizePhoto(file);
+      ui.form.removePhoto = false;
     } catch {
       toast("Couldn't read that photo");
     }

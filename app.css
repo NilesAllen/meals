@@ -165,7 +165,6 @@ select.chip { appearance: none; padding-right: 32px; color: var(--ink); backgrou
   display: grid; place-items: center; box-shadow: 0 0 0 1px var(--line), 0 2px 8px rgba(30, 20, 60, 0.18);
 }
 .pick[aria-pressed="true"] { background-color: var(--accent); color: #fff; }
-.idea { position: absolute; top: 8px; left: 8px; padding: 2px 8px; border-radius: 10px; background: var(--card-strong); font-size: 12px; font-weight: 700; }
 .empty-state { padding: 32px 16px; text-align: center; color: var(--muted); }
 /* desktop: a card lifts towards the pointer and springs back (as on the wrapped site) */
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {

@@ -187,6 +187,14 @@ const OPS = {
     if (i >= 0 && head.Photo) recipes.getRange(i + 2, head.Photo).setValue(op.id);
   },
 
+  removePhoto(op) {
+    deleteRowsWhere_('Photos', 2, op.recipe);
+    const recipes = sheet_('Recipes');
+    const head = header_(recipes);
+    const i = column_(recipes, head.Name).indexOf(op.recipe);
+    if (i >= 0 && head.Photo) recipes.getRange(i + 2, head.Photo).setValue('');
+  },
+
   setWeek(op) {
     replaceRows_('Week', op.recipes.map((r) => [r]));
     setSetting_('Weekly staples', op.weekly ? 'On' : 'Off');
