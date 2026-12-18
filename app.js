@@ -817,6 +817,17 @@ function start() {
 
   window.addEventListener('hashchange', () => { window.scrollTo(0, 0); ACTIONS.unzoom(); render(); });
   document.addEventListener('keydown', (e) => {
+    // Enter in the ingredient box takes the exact match, else the top suggestion, else offers a new ingredient
+    if (e.key === 'Enter' && e.target.id === 'f-ing') {
+      e.preventDefault();
+      const q = lc(ui.form.query.trim());
+      if (!q || ui.form.newIng) return;
+      const exact = data.ingredients.find((i) => lc(i.name) === q);
+      if (exact && !ui.form.ingredients.some((i) => lc(i) === q)) return ACTIONS.addIng({ dataset: { name: exact.name } });
+      if (exact) { ui.form.query = ''; return render(); }   // already in the list
+      const top = document.querySelector('#ing-opts [data-act=addIng]');
+      return top ? ACTIONS.addIng(top) : ACTIONS.newIng();
+    }
     if (e.key !== 'Escape') return;
     ACTIONS.unzoom();
     if (ui.open) { ui.open = ''; render(); }
