@@ -418,7 +418,7 @@ const SCREENS = {
         <a class="icon-btn back" href="#meals" aria-label="Back">${ICON.back}</a>
         <a class="btn secondary" href="#edit/${enc(r.name)}">Edit</a>
       </div>
-      ${pic(r, 'hero')}
+      ${r.photo ? `<button class="hero-btn" data-act="zoom" data-photo-id="${esc(r.photo)}" aria-label="Enlarge photo">${pic(r, 'hero')}</button>` : pic(r, 'hero')}
       <div><h1>${esc(r.name)}</h1><p class="sub">${esc(subline(r))}${had ? ' · last had ' + esc(niceDate(had)) : ''}</p></div>
       <div class="row" style="flex-wrap:wrap">
         <button class="btn ${on ? 'secondary' : ''}" data-act="toggleWeek" data-name="${esc(r.name)}">${on ? ICON.check('currentColor', 18) + 'In this week' : ICON.plus('currentColor', 18) + 'Add to this week'}</button>
@@ -646,6 +646,14 @@ const ACTIONS = {
     location.hash = '#meals';
   },
   syncNow: () => { ui.error = ''; sync(); },
+  zoom: (el) => {
+    const url = photoUrls[el.dataset.photoId];
+    if (!url) return;
+    const z = document.getElementById('zoom');
+    z.querySelector('img').src = url;
+    z.hidden = false;
+  },
+  unzoom: () => { document.getElementById('zoom').hidden = true; },
 };
 
 const INPUTS = {
@@ -777,7 +785,14 @@ function start() {
   loadPhotos();
   sync();
 
-  window.addEventListener('hashchange', () => { window.scrollTo(0, 0); render(); });
+  window.addEventListener('hashchange', () => { window.scrollTo(0, 0); ACTIONS.unzoom(); render(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') ACTIONS.unzoom(); });
+  // the wrapped site's moving background, on a computer only (on a phone it would cost battery for little)
+  if (matchMedia('(hover: hover) and (pointer: fine) and (min-width: 900px)').matches) {
+    const s = document.createElement('script');
+    s.src = 'backdrop.js';
+    document.body.append(s);
+  }
   window.addEventListener('online', () => sync());
   window.addEventListener('offline', () => renderBanner());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
