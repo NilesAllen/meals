@@ -131,7 +131,7 @@ def main():
         known = {filename(r["name"]) for r in data["recipes"]}
         for f in sorted(PHOTOS.glob("*.jpg")):
             if f.name not in known:
-                print(f"NO RECIPE CALLED {f.stem!r}: check the name in photo_map.txt")
+                print(f"skipped {f.stem!r}: no recipe of that name (deleted recipes are never re-added)")
         ready = [r for r in (data["recipes"] if args.replace else todo) if (PHOTOS / filename(r["name"])).exists()]
         for i in range(0, len(ready), 4):
             ops = [{"op": "setPhoto", "id": f"p{int(time.time() * 1000):x}{j}", "recipe": r["name"],

@@ -86,6 +86,7 @@ function getAll_() {
     notes: str_(r.Notes),
     link: str_(r.Link),
     photo: str_(r.Photo),
+    tier: str_(r.Tier || r.tier),
     status: str_(r.Status) || 'Active',
   })).filter((r) => r.name);
   const ingredients = rows_('Ingredients').map((r) => ({
@@ -143,10 +144,13 @@ const OPS = {
     const existing = names.indexOf(name);
     const original = op.original ? names.indexOf(op.original) : -1;
     if (existing >= 0 && existing !== original) throw new Error('"' + name + '" already exists');
+    // editing a recipe deleted from the sheet meanwhile: never bring it back
+    if (op.original && original < 0) throw new Error('"' + op.original + '" was deleted from the sheet');
     const values = {
       Name: name, Type: r.type || '', Cuisine: clean_(r.cuisine), Ingredients: (r.ingredients || []).join(', '),
       Notes: r.notes || '', Link: clean_(r.link), Status: r.status || 'Active',
     };
+    if (r.tier !== undefined) values[head.tier && !head.Tier ? 'tier' : 'Tier'] = clean_(r.tier);
     if (original < 0) {
       sheet.appendRow(head.$names.map((h) => (h in values ? values[h] : '')));
       return;
@@ -177,6 +181,7 @@ const OPS = {
   },
 
   setPhoto(op) {
+    if (column_(sheet_('Recipes'), header_(sheet_('Recipes')).Name).indexOf(op.recipe) < 0) throw new Error('No recipe called "' + op.recipe + '"');
     deleteRowsWhere_('Photos', 2, op.recipe);
     const chunks = [];
     for (let i = 0; i < op.data.length; i += CHUNK) chunks.push(op.data.slice(i, i + CHUNK));

@@ -16,3 +16,4 @@ Mock-up: https://claude.ai/artifact/VKbhyiJMyyDQD5bDq5mJHk
 - I don't want third-party services where avoidable, and I own my data.
 - The data isn't personal: Claude may read/write the sheet (e.g. via the script and key). It must never be public or editable by others.
 - Never commit secrets (the key) or my data. Commit or push only when I ask.
+- Never re-add a recipe I've deleted from the sheet. Photos in meals_pics with no recipe are deliberate: skip them, don't make recipes for them unless I ask.

@@ -32,8 +32,8 @@ let snapshot = store.get('data', null); // last copy from the sheet
 let queue = store.get('queue', []); // changes not yet sent
 let lastSync = store.get('lastSync', null);
 let data = EMPTY; // snapshot + queued changes
-const SORTS = { az: 'A–Z', za: 'Z–A', type: 'Type', cuisine: 'Cuisine', newest: 'Newest' };
-const ui = { type: 'All', cuisine: '', q: '', sort: SORTS[store.get('sort')] ? store.get('sort') : 'az', open: '', checkOpen: false, form: null, syncing: false, error: '' };
+const SORTS = { az: 'A–Z', za: 'Z–A', type: 'Type', cuisine: 'Cuisine', tier: 'Tier', newest: 'Newest' };
+const ui = { type: 'All', cuisine: '', tier: '', q: '', sort: SORTS[store.get('sort')] ? store.get('sort') : 'az', open: '', checkOpen: false, form: null, syncing: false, error: '' };
 
 // ---- local copy of the sheet's changes (mirrors apps-script/Code.gs OPS) ----
 
@@ -42,6 +42,7 @@ function applyOp(d, op) {
     case 'saveRecipe': {
       const r = op.recipe;
       const i = op.original ? d.recipes.findIndex((x) => x.name === op.original) : -1;
+      if (op.original && i < 0) return;   // deleted from the sheet meanwhile: don't bring it back
       if (i < 0 && d.recipes.some((x) => x.name === r.name)) return;
       const prev = i >= 0 ? d.recipes[i] : { photo: '' };
       const next = { ...prev, ...r, ingredients: [...r.ingredients] };
@@ -256,6 +257,9 @@ const recipeByName = (n) => data.recipes.find((r) => r.name === n);
 const inWeek = (n) => data.week.recipes.includes(n);
 const weekRecipes = () => data.week.recipes.map(recipeByName).filter(Boolean);
 const cuisines = () => [...new Set(data.recipes.map((r) => r.cuisine).filter(Boolean))].sort();
+// tier-list order (S, A, B, ...), anything else after, no tier last
+const tierRank = (t) => { if (!t) return 9; const i = 'SABCDEF'.indexOf(t[0].toUpperCase()); return i < 0 ? 8 : i; };
+const tiers = () => [...new Set(data.recipes.map((r) => r.tier).filter(Boolean))].sort((a, b) => tierRank(a) - tierRank(b) || a.localeCompare(b));
 
 function shopList() {
   const idx = ingIndex();
@@ -408,6 +412,7 @@ const SCREENS = {
       <div class="scroller"><div class="seg">${['All', ...TYPES].map((t) => `<button data-act="type" data-v="${t}" aria-pressed="${ui.type === t}">${t}</button>`).join('')}</div></div>
       <div class="row">
         ${menu('cuisine', 'Cuisine: ' + (ui.cuisine || 'Any'), [['', 'Any'], ...cuisines().map((c) => [c, c])], ui.cuisine)}
+        ${tiers().length ? menu('tier', 'Tier: ' + (ui.tier || 'Any'), [['', 'Any'], ...tiers().map((t) => [t, t])], ui.tier) : ''}
         ${menu('sort', 'Sort: ' + SORTS[ui.sort], Object.entries(SORTS), ui.sort)}
       </div>
       <div id="grid">${mealsGrid()}</div>`;
@@ -424,7 +429,7 @@ const SCREENS = {
         <a class="btn secondary" href="#edit/${enc(r.name)}">Edit</a>
       </div>
       ${r.photo ? `<button class="hero-btn" data-act="zoom" data-photo-id="${esc(r.photo)}" aria-label="Enlarge photo">${pic(r, 'hero')}</button>` : pic(r, 'hero')}
-      <div><h1>${esc(r.name)}</h1><p class="sub">${esc(subline(r))}${had ? ' · last had ' + esc(niceDate(had)) : ''}</p></div>
+      <div><h1>${esc(r.name)}</h1><p class="sub">${esc([subline(r), r.tier && r.tier + ' tier'].filter(Boolean).join(' · '))}${had ? ' · last had ' + esc(niceDate(had)) : ''}</p></div>
       <div class="row" style="flex-wrap:wrap">
         <button class="btn ${on ? 'secondary' : ''}" data-act="toggleWeek" data-name="${esc(r.name)}">${on ? ICON.check('currentColor', 18) + 'In this week' : ICON.plus('currentColor', 18) + 'Add to this week'}</button>
         ${r.link ? `<a class="btn secondary" href="${esc(openUrl(r.link))}" target="_blank" rel="noopener">${ICON.link}${/instagram\.com/.test(r.link) ? 'Open in Instagram' : 'Open link'}</a>` : ''}
@@ -532,6 +537,7 @@ function mealsGrid() {
   let list = data.recipes.filter((r) =>
     (ui.type === 'All' || r.type === ui.type) &&
     (!ui.cuisine || r.cuisine === ui.cuisine) &&
+    (!ui.tier || r.tier === ui.tier) &&
     (!q || lc(r.name).includes(q) || r.ingredients.some((i) => lc(i).includes(q))));
   if (!list.length) return `<p class="empty-state">${data.recipes.length ? 'No meals match.' : 'No recipes yet.'}</p>`;
   const byName = (a, b) => a.name.localeCompare(b.name);
@@ -541,6 +547,7 @@ function mealsGrid() {
     za: (a, b) => byName(b, a),
     type: (a, b) => rank(a) - rank(b) || byName(a, b),
     cuisine: (a, b) => (a.cuisine || '~').localeCompare(b.cuisine || '~') || byName(a, b),
+    tier: (a, b) => tierRank(a.tier) - tierRank(b.tier) || (a.tier || '').localeCompare(b.tier || '') || byName(a, b),
     newest: (a, b) => data.recipes.indexOf(b) - data.recipes.indexOf(a),   // the sheet's newest rows are at the bottom
   };
   list.sort(sorts[ui.sort] || byName);
@@ -548,7 +555,7 @@ function mealsGrid() {
 }
 
 function blankForm() {
-  return { original: '', name: '', type: '', cuisine: '', link: '', notes: '', ingredients: [], status: 'Active', photo: '', newPhoto: '', query: '', newIng: '' };
+  return { original: '', name: '', type: '', cuisine: '', tier: '', link: '', notes: '', ingredients: [], status: 'Active', photo: '', newPhoto: '', query: '', newIng: '' };
 }
 
 function recipeForm() {
@@ -568,6 +575,8 @@ function recipeForm() {
     <label class="stack"><span class="label">Link (Instagram reel or web page)</span><input id="f-link" class="input" type="url" value="${esc(f.link)}" data-input="form" data-field="link" placeholder="https://www.instagram.com/reel/…"></label>
     <div class="stack"><div class="label">Type</div>
       <div class="scroller"><div class="seg">${TYPES.map((t) => `<button data-act="formType" data-v="${t}" aria-pressed="${f.type === t}">${t}</button>`).join('')}</div></div></div>
+    ${tiers().length ? `<div class="stack"><div class="label">Tier</div>
+      <div class="scroller"><div class="seg">${tiers().map((t) => `<button data-act="formTier" data-v="${esc(t)}" aria-pressed="${f.tier === t}">${esc(t)}</button>`).join('')}</div></div></div>` : ''}
     <div class="stack"><span class="label">Cuisine</span>
       ${menu('formCuisine', f.cuisine || 'None', [['', 'None'], ...cs.map((c) => [c, c]), ['__new', 'New cuisine…']], f.cuisine, true)}</div>
     <div class="stack"><label class="label" for="f-ing">Ingredients</label>
@@ -631,6 +640,7 @@ const ACTIONS = {
     }
   },
   formType: (el) => { ui.form.type = ui.form.type === el.dataset.v ? '' : el.dataset.v; render(); },
+  formTier: (el) => { ui.form.tier = ui.form.tier === el.dataset.v ? '' : el.dataset.v; render(); },
   removePhoto: () => { ui.form.newPhoto = ''; ui.form.removePhoto = true; render(); },
   addIng: (el) => { ui.form.ingredients.push(el.dataset.name); ui.form.query = ''; render(); document.getElementById('f-ing')?.focus(); },
   unIng: (el) => { ui.form.ingredients = ui.form.ingredients.filter((i) => i !== el.dataset.name); render(); },
@@ -648,7 +658,7 @@ const ACTIONS = {
     const name = f.name.trim().replace(/\s+/g, ' ');
     if (!name) return toast('Give it a name first');
     if (name !== f.original && recipeByName(name)) return toast(`"${name}" already exists`);
-    const recipe = { name, type: f.type, cuisine: f.cuisine, ingredients: f.ingredients, notes: f.notes.trim(), link: cleanLink(f.link), status: f.status };
+    const recipe = { name, type: f.type, cuisine: f.cuisine, tier: f.tier || '', ingredients: f.ingredients, notes: f.notes.trim(), link: cleanLink(f.link), status: f.status };
     act({ op: 'saveRecipe', original: f.original, recipe });
     if (f.removePhoto && !f.newPhoto && f.photo) act({ op: 'removePhoto', recipe: name });
     if (f.newPhoto) {
@@ -672,6 +682,7 @@ const ACTIONS = {
     const v = el.dataset.v;
     ui.open = '';
     if (el.dataset.menu === 'cuisine') ui.cuisine = v;
+    if (el.dataset.menu === 'tier') ui.tier = v;
     if (el.dataset.menu === 'sort') { ui.sort = v; store.set('sort', v); }
     if (el.dataset.menu === 'formCuisine') {
       if (v !== '__new') ui.form.cuisine = v;
@@ -815,7 +826,16 @@ function start() {
   loadPhotos();
   sync();
 
-  window.addEventListener('hashchange', () => { window.scrollTo(0, 0); ACTIONS.unzoom(); render(); });
+  // the list screens remember where they were scrolled to, so closing a recipe lands back in the same place
+  const scrolls = {};
+  let shown = route().name;
+  window.addEventListener('hashchange', () => {
+    if (['meals', 'week', 'shop'].includes(shown)) scrolls[shown] = window.scrollY;
+    shown = route().name;
+    ACTIONS.unzoom();
+    render();
+    window.scrollTo(0, scrolls[shown] || 0);
+  });
   document.addEventListener('keydown', (e) => {
     // Enter in the ingredient box takes the exact match, else the top suggestion, else offers a new ingredient
     if (e.key === 'Enter' && e.target.id === 'f-ing') {
