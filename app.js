@@ -287,7 +287,7 @@ function shopList() {
     sections.get(cat).push({ name, qty: n > 1 ? '×' + n : '', done: ticked.has(name), extra: extras.has(name) });
   }
   const list = [...sections].map(([name, items]) => ({ name, items: items.sort((a, b) => a.name.localeCompare(b.name)) }))
-    .sort((a, b) => (order.get(a.name) ?? 99) - (order.get(b.name) ?? 99));
+    .sort((a, b) => (order.get(a.name) ?? (a.name === 'Other' ? 98 : 99)) - (order.get(b.name) ?? (b.name === 'Other' ? 98 : 99)));   // aisles missing from Categories (e.g. Kitchen goods) go last
   const total = counts.size;
   const left = [...counts.keys()].filter((n) => !ticked.has(n)).length;
   return { sections: list, checks: [...checks].sort(), total, left };
