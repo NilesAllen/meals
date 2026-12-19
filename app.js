@@ -32,8 +32,8 @@ let snapshot = store.get('data', null); // last copy from the sheet
 let queue = store.get('queue', []); // changes not yet sent
 let lastSync = store.get('lastSync', null);
 let data = EMPTY; // snapshot + queued changes
-const SORTS = { az: 'A–Z', za: 'Z–A', type: 'Type', cuisine: 'Cuisine', tier: 'Tier', newest: 'Newest' };
-const ui = { type: 'All', cuisine: '', tier: '', aisle: '', staples: false, stapleNew: '', q: '', sort: SORTS[store.get('sort')] ? store.get('sort') : 'az', open: '', checkOpen: false, form: null, syncing: false, error: '' };
+const SORTS = { az: 'A–Z', za: 'Z–A', type: 'Type', cuisine: 'Cuisine', category: 'Category', tier: 'Tier', newest: 'Newest' };
+const ui = { type: 'All', cuisine: '', category: '', tier: '', aisle: '', staples: false, stapleNew: '', q: '', sort: SORTS[store.get('sort')] ? store.get('sort') : 'az', open: '', checkOpen: false, form: null, syncing: false, error: '' };
 
 // ---- local copy of the sheet's changes (mirrors apps-script/Code.gs OPS) ----
 
@@ -70,6 +70,11 @@ function applyOp(d, op) {
     case 'removePhoto': {
       const r = d.recipes.find((x) => x.name === op.recipe);
       if (r) r.photo = '';
+      break;
+    }
+    case 'setCategory': {
+      const r = d.recipes.find((x) => x.name === op.recipe);
+      if (r) r.category = op.category;
       break;
     }
     case 'setStaple': {
@@ -157,7 +162,7 @@ async function sync() {
 }
 
 function describe(op) {
-  return { saveRecipe: 'Recipe ' + op.recipe?.name, setPhoto: 'Photo', removePhoto: 'Removing photo', setStaple: 'Weekly staple ' + op.name, addIngredient: 'Ingredient ' + op.name }[op.op] || op.op;
+  return { saveRecipe: 'Recipe ' + op.recipe?.name, setPhoto: 'Photo', removePhoto: 'Removing photo', setStaple: 'Weekly staple ' + op.name, setCategory: 'Category for ' + op.recipe, addIngredient: 'Ingredient ' + op.name }[op.op] || op.op;
 }
 
 // ---- photos: kept in the sheet, cached on the phone ----
@@ -263,6 +268,7 @@ const weekRecipes = () => data.week.recipes.map(recipeByName).filter(Boolean);
 // aisles in shop order, then any used in Ingredients but missing from the Categories tab
 const aisles = () => [...new Set([...data.categories.map((c) => c.name), ...data.ingredients.map((i) => i.category).filter(Boolean)])];
 const cuisines = () => [...new Set(data.recipes.map((r) => r.cuisine).filter(Boolean))].sort();
+const groups = () => [...new Set(data.recipes.map((r) => r.category).filter(Boolean))].sort();   // a recipe's category, e.g. Burgers
 // tier-list order (S, A, B, ...), anything else after, no tier last
 const tierRank = (t) => { if (!t) return 9; const i = 'SABCDEF'.indexOf(t[0].toUpperCase()); return i < 0 ? 8 : i; };
 const tiers = () => [...new Set(data.recipes.map((r) => r.tier).filter(Boolean))].sort((a, b) => tierRank(a) - tierRank(b) || a.localeCompare(b));
@@ -418,9 +424,10 @@ const SCREENS = {
       <div class="scroller"><div class="seg">${['All', ...TYPES].map((t) => `<button data-act="type" data-v="${t}" aria-pressed="${ui.type === t}">${t}</button>`).join('')}</div></div>
       <div class="row" style="flex-wrap:wrap">
         ${menu('cuisine', 'Cuisine: ' + (ui.cuisine || 'Any'), [['', 'Any'], ...cuisines().map((c) => [c, c])], ui.cuisine)}
+        ${groups().length ? menu('category', 'Category: ' + (ui.category || 'Any'), [['', 'Any'], ...groups().map((c) => [c, c])], ui.category) : ''}
         ${tiers().length ? menu('tier', 'Tier: ' + (ui.tier || 'Any'), [['', 'Any'], ...tiers().map((t) => [t, t])], ui.tier) : ''}
         ${menu('sort', 'Sort: ' + SORTS[ui.sort], Object.entries(SORTS), ui.sort)}
-        ${ui.type !== 'All' || ui.cuisine || ui.tier || ui.q ? `<button class="menu-btn" data-act="reset">${ICON.x(16)}Reset</button>` : ''}
+        ${ui.type !== 'All' || ui.cuisine || ui.category || ui.tier || ui.q ? `<button class="menu-btn" data-act="reset">${ICON.x(16)}Reset</button>` : ''}
       </div>
       <div id="grid">${mealsGrid()}</div>`;
   },
@@ -435,7 +442,7 @@ const SCREENS = {
         <a class="btn secondary" href="#edit/${enc(r.name)}">Edit</a>
       </div>
       ${r.photo ? `<button class="hero-btn" data-act="zoom" data-photo-id="${esc(r.photo)}" aria-label="Enlarge photo">${pic(r, 'hero')}</button>` : pic(r, 'hero')}
-      <div><h1>${esc(r.name)}</h1><p class="sub">${esc([subline(r), r.tier && r.tier + ' tier'].filter(Boolean).join(' · '))}</p></div>
+      <div><h1>${esc(r.name)}</h1><p class="sub">${esc([subline(r), r.category, r.tier && r.tier + ' tier'].filter(Boolean).join(' · '))}</p></div>
       <div class="row" style="flex-wrap:wrap">
         <button class="btn ${on ? 'secondary' : ''}" data-act="toggleWeek" data-name="${esc(r.name)}">${on ? ICON.check('currentColor', 18) + 'In this week' : ICON.plus('currentColor', 18) + 'Add to this week'}</button>
         ${r.link ? `<a class="btn secondary" href="${esc(openUrl(r.link))}" target="_blank" rel="noopener">${ICON.link}${/instagram\.com/.test(r.link) ? 'Open in Instagram' : 'Open link'}</a>` : ''}
@@ -562,6 +569,7 @@ function mealsGrid() {
     (ui.type === 'All' || r.type === ui.type) &&
     (!ui.cuisine || r.cuisine === ui.cuisine) &&
     (!ui.tier || r.tier === ui.tier) &&
+    (!ui.category || r.category === ui.category) &&
     (!q || lc(r.name).includes(q) || r.ingredients.some((i) => lc(i).includes(q))));
   if (!list.length) return `<p class="empty-state">${data.recipes.length ? 'No meals match.' : 'No recipes yet.'}</p>`;
   const byName = (a, b) => a.name.localeCompare(b.name);
@@ -571,6 +579,7 @@ function mealsGrid() {
     za: (a, b) => byName(b, a),
     type: (a, b) => rank(a) - rank(b) || byName(a, b),
     cuisine: (a, b) => (a.cuisine || '~').localeCompare(b.cuisine || '~') || byName(a, b),
+    category: (a, b) => (a.category || '~').localeCompare(b.category || '~') || byName(a, b),
     tier: (a, b) => tierRank(a.tier) - tierRank(b.tier) || (a.tier || '').localeCompare(b.tier || '') || byName(a, b),
     newest: (a, b) => data.recipes.indexOf(b) - data.recipes.indexOf(a),   // the sheet's newest rows are at the bottom
   };
@@ -579,7 +588,7 @@ function mealsGrid() {
 }
 
 function blankForm() {
-  return { original: '', name: '', type: '', cuisine: '', tier: '', link: '', notes: '', ingredients: [], status: 'Active', photo: '', newPhoto: '', query: '', newIng: '' };
+  return { original: '', name: '', type: '', cuisine: '', category: '', tier: '', link: '', notes: '', ingredients: [], status: 'Active', photo: '', newPhoto: '', query: '', newIng: '' };
 }
 
 function recipeForm() {
@@ -587,6 +596,8 @@ function recipeForm() {
   const photoSrc = f.newPhoto ? 'data:image/jpeg;base64,' + f.newPhoto : f.removePhoto ? '' : photoUrls[f.photo];
   const cs = cuisines();
   if (f.cuisine && !cs.includes(f.cuisine)) cs.push(f.cuisine);
+  const gs = groups();
+  if (f.category && !gs.includes(f.category)) gs.push(f.category);
   return `
     <div class="between" style="align-items:center">
       <div class="row">${f.original ? `<a class="icon-btn back" href="#recipe/${enc(f.original)}" aria-label="Back">${ICON.back}</a>` : ''}<h1>${f.original ? 'Edit recipe' : 'New recipe'}</h1></div>
@@ -603,6 +614,8 @@ function recipeForm() {
       <div class="scroller"><div class="seg">${tiers().map((t) => `<button data-act="formTier" data-v="${esc(t)}" aria-pressed="${f.tier === t}">${esc(t)}</button>`).join('')}</div></div></div>` : ''}
     <div class="stack"><span class="label">Cuisine</span>
       ${menu('formCuisine', f.cuisine || 'None', [['', 'None'], ...cs.map((c) => [c, c]), ['__new', 'New cuisine…']], f.cuisine, true)}</div>
+    <div class="stack"><span class="label">Category</span>
+      ${menu('formCategory', f.category || 'None', [['', 'None'], ...gs.map((c) => [c, c]), ['__new', 'New category…']], f.category, true)}</div>
     <div class="stack"><label class="label" for="f-ing">Ingredients</label>
       ${f.ingredients.length ? `<div class="chips wrap">${f.ingredients.map((i) => `<span class="tag">${esc(i)}<button data-act="unIng" data-name="${esc(i)}" aria-label="Remove ${esc(i)}">${ICON.x(14)}</button></span>`).join('')}</div>` : ''}
       <div class="typeahead"><input id="f-ing" value="${esc(f.query)}" data-input="ingQuery" placeholder="Type an ingredient" autocomplete="off"><div id="ing-opts">${ingOptions()}</div></div>
@@ -631,7 +644,7 @@ function ingOptions() {
 
 const ACTIONS = {
   type: (el) => { ui.type = el.dataset.v; render(); },
-  reset: () => { Object.assign(ui, { type: 'All', cuisine: '', tier: '', q: '', open: '' }); render(); },
+  reset: () => { Object.assign(ui, { type: 'All', cuisine: '', category: '', tier: '', q: '', open: '' }); render(); },
   toggleWeek: (el) => {
     const n = el.dataset.name;
     const recipes = inWeek(n) ? data.week.recipes.filter((x) => x !== n) : [...data.week.recipes, n];
@@ -696,7 +709,7 @@ const ACTIONS = {
     const name = f.name.trim().replace(/\s+/g, ' ');
     if (!name) return toast('Give it a name first');
     if (name !== f.original && recipeByName(name)) return toast(`"${name}" already exists`);
-    const recipe = { name, type: f.type, cuisine: f.cuisine, tier: f.tier || '', ingredients: f.ingredients, notes: f.notes.trim(), link: cleanLink(f.link), status: f.status };
+    const recipe = { name, type: f.type, cuisine: f.cuisine, category: f.category || '', tier: f.tier || '', ingredients: f.ingredients, notes: f.notes.trim(), link: cleanLink(f.link), status: f.status };
     act({ op: 'saveRecipe', original: f.original, recipe });
     if (f.removePhoto && !f.newPhoto && f.photo) act({ op: 'removePhoto', recipe: name });
     if (f.newPhoto) {
@@ -721,6 +734,14 @@ const ACTIONS = {
     ui.open = '';
     if (el.dataset.menu === 'cuisine') ui.cuisine = v;
     if (el.dataset.menu === 'tier') ui.tier = v;
+    if (el.dataset.menu === 'category') ui.category = v;
+    if (el.dataset.menu === 'formCategory') {
+      if (v !== '__new') ui.form.category = v;
+      else {
+        const c = (prompt('New category') || '').trim();
+        if (c) ui.form.category = c[0].toUpperCase() + c.slice(1);
+      }
+    }
     if (el.dataset.menu === 'aisle') ui.aisle = v;
     if (el.dataset.menu === 'sort') { ui.sort = v; store.set('sort', v); }
     if (el.dataset.menu === 'formCuisine') {

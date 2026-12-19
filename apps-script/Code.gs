@@ -86,6 +86,7 @@ function getAll_() {
     link: str_(r.Link),
     photo: str_(r.Photo),
     tier: str_(r.Tier || r.tier),
+    category: str_(r.Category),
     status: str_(r.Status) || 'Active',
   })).filter((r) => r.name);
   const ingredients = rows_('Ingredients').map((r) => ({
@@ -131,6 +132,7 @@ const OPS = {
     const name = clean_(r.name);
     if (!name) throw new Error('A recipe needs a name');
     const sheet = sheet_('Recipes');
+    if (r.category !== undefined) ensureColumn_(sheet, 'Category');
     const head = header_(sheet);
     const names = column_(sheet, head.Name);
     const existing = names.indexOf(name);
@@ -142,6 +144,7 @@ const OPS = {
       Name: name, Type: r.type || '', Cuisine: clean_(r.cuisine), Ingredients: (r.ingredients || []).join(', '),
       Notes: r.notes || '', Link: clean_(r.link), Status: r.status || 'Active',
     };
+    if (r.category !== undefined) values.Category = clean_(r.category);
     if (r.tier !== undefined) values[head.tier && !head.Tier ? 'tier' : 'Tier'] = clean_(r.tier);
     if (original < 0) {
       sheet.appendRow(head.$names.map((h) => (h in values ? values[h] : '')));
@@ -191,6 +194,15 @@ const OPS = {
     const head = header_(recipes);
     const i = column_(recipes, head.Name).indexOf(op.recipe);
     if (i >= 0 && head.Photo) recipes.getRange(i + 2, head.Photo).setValue('');
+  },
+
+  setCategory(op) {
+    const sheet = sheet_('Recipes');
+    ensureColumn_(sheet, 'Category');
+    const head = header_(sheet);
+    const i = column_(sheet, head.Name).indexOf(op.recipe);
+    if (i < 0) throw new Error('No recipe called "' + op.recipe + '"');
+    sheet.getRange(i + 2, head.Category).setValue(clean_(op.category));
   },
 
   setStaple(op) {
@@ -244,6 +256,11 @@ function ensureTabs_() {
       s.setFrozenRows(1);
     }
   });
+}
+
+function ensureColumn_(sheet, name) {
+  const names = header_(sheet).$names;
+  if (names.indexOf(name) < 0) sheet.getRange(1, names.length + 1).setValue(name).setFontWeight('bold');
 }
 
 function sheet_(name) {
