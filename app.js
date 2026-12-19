@@ -33,7 +33,7 @@ let queue = store.get('queue', []); // changes not yet sent
 let lastSync = store.get('lastSync', null);
 let data = EMPTY; // snapshot + queued changes
 const SORTS = { az: 'A–Z', za: 'Z–A', type: 'Type', cuisine: 'Cuisine', tier: 'Tier', newest: 'Newest' };
-const ui = { type: 'All', cuisine: '', tier: '', q: '', sort: SORTS[store.get('sort')] ? store.get('sort') : 'az', open: '', checkOpen: false, form: null, syncing: false, error: '' };
+const ui = { type: 'All', cuisine: '', tier: '', aisle: '', q: '', sort: SORTS[store.get('sort')] ? store.get('sort') : 'az', open: '', checkOpen: false, form: null, syncing: false, error: '' };
 
 // ---- local copy of the sheet's changes (mirrors apps-script/Code.gs OPS) ----
 
@@ -256,6 +256,8 @@ const ingIndex = () => new Map(data.ingredients.map((i) => [lc(i.name), i]));
 const recipeByName = (n) => data.recipes.find((r) => r.name === n);
 const inWeek = (n) => data.week.recipes.includes(n);
 const weekRecipes = () => data.week.recipes.map(recipeByName).filter(Boolean);
+// aisles in shop order, then any used in Ingredients but missing from the Categories tab
+const aisles = () => [...new Set([...data.categories.map((c) => c.name), ...data.ingredients.map((i) => i.category).filter(Boolean)])];
 const cuisines = () => [...new Set(data.recipes.map((r) => r.cuisine).filter(Boolean))].sort();
 // tier-list order (S, A, B, ...), anything else after, no tier last
 const tierRank = (t) => { if (!t) return 9; const i = 'SABCDEF'.indexOf(t[0].toUpperCase()); return i < 0 ? 8 : i; };
@@ -477,6 +479,13 @@ const SCREENS = {
         <button class="icon-btn add-extra" aria-label="Add item">${ICON.plus('currentColor', 18)}</button>
         <datalist id="ing-list">${data.ingredients.map((i) => `<option value="${esc(i.name)}">`).join('')}</datalist>
       </form>
+      <div class="stack" style="gap:10px">
+        <div class="row">${menu('aisle', 'Browse: ' + (ui.aisle || 'pick an aisle'), [['', 'Close'], ...aisles().map((c) => [c, c])], ui.aisle)}</div>
+        ${ui.aisle ? `<div class="chips wrap">${data.ingredients.filter((i) => i.category === ui.aisle).sort((a, b) => a.name.localeCompare(b.name)).map((i) => {
+          const on = s.sections.some((sec) => sec.items.some((it) => it.name === i.name));
+          return `<button class="chip" data-act="browse" data-name="${esc(i.name)}" aria-pressed="${on}">${on ? ICON.check('currentColor', 14) : ''}${esc(i.name)}</button>`;
+        }).join('')}</div>` : ''}
+      </div>
       ${s.sections.map((sec) => `<div>
         <div class="section-name">${esc(sec.name)}</div>
         <div class="box">${sec.items.map((it) => `
@@ -593,7 +602,7 @@ function ingOptions() {
   const q = lc(f.query.trim());
   if (f.newIng) {
     return `<div class="cats"><div class="small" style="margin-bottom:8px">Which aisle is "${esc(f.newIng)}" in?</div>
-      <div class="chips wrap">${data.categories.map((c) => `<button class="chip" data-act="newIngCat" data-v="${esc(c.name)}">${esc(c.name)}</button>`).join('')}</div></div>`;
+      <div class="chips wrap">${aisles().map((c) => `<button class="chip" data-act="newIngCat" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>`;
   }
   if (!q) return '';
   const chosen = new Set(f.ingredients.map(lc));
@@ -628,6 +637,12 @@ const ACTIONS = {
     act({ op: 'setShop', extras: data.shop.extras, ticked: [...t] });
   },
   unextra: (el) => act({ op: 'setShop', extras: data.shop.extras.filter((x) => x !== el.dataset.name), ticked: data.shop.ticked.filter((x) => x !== el.dataset.name) }),
+  browse: (el) => {
+    const n = el.dataset.name;
+    if (data.shop.extras.includes(n)) return ACTIONS.unextra(el);
+    if (el.getAttribute('aria-pressed') === 'true') return toast(`${n} is already on the list from a meal`);
+    act({ op: 'setShop', extras: [...data.shop.extras, n], ticked: data.shop.ticked.filter((x) => x !== n) });
+  },
   need: (el) => act({ op: 'setShop', extras: [...data.shop.extras, el.dataset.name], ticked: data.shop.ticked }),
   checkOpen: () => { ui.checkOpen = !ui.checkOpen; render(); },
   copy: async () => {
@@ -685,6 +700,7 @@ const ACTIONS = {
     ui.open = '';
     if (el.dataset.menu === 'cuisine') ui.cuisine = v;
     if (el.dataset.menu === 'tier') ui.tier = v;
+    if (el.dataset.menu === 'aisle') ui.aisle = v;
     if (el.dataset.menu === 'sort') { ui.sort = v; store.set('sort', v); }
     if (el.dataset.menu === 'formCuisine') {
       if (v !== '__new') ui.form.cuisine = v;
