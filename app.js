@@ -33,7 +33,7 @@ let queue = store.get('queue', []); // changes not yet sent
 let lastSync = store.get('lastSync', null);
 let data = EMPTY; // snapshot + queued changes
 const SORTS = { az: 'A–Z', za: 'Z–A', type: 'Type', cuisine: 'Cuisine', tier: 'Tier', newest: 'Newest' };
-const ui = { type: 'All', cuisine: '', tier: '', aisle: '', q: '', sort: SORTS[store.get('sort')] ? store.get('sort') : 'az', open: '', checkOpen: false, form: null, syncing: false, error: '' };
+const ui = { type: 'All', cuisine: '', tier: '', aisle: '', staples: false, stapleNew: '', q: '', sort: SORTS[store.get('sort')] ? store.get('sort') : 'az', open: '', checkOpen: false, form: null, syncing: false, error: '' };
 
 // ---- local copy of the sheet's changes (mirrors apps-script/Code.gs OPS) ----
 
@@ -71,6 +71,12 @@ function applyOp(d, op) {
     case 'removePhoto': {
       const r = d.recipes.find((x) => x.name === op.recipe);
       if (r) r.photo = '';
+      break;
+    }
+    case 'setStaple': {
+      const i = d.ingredients.find((x) => lc(x.name) === lc(op.name));
+      if (i && op.on) i.staple = 'Weekly';
+      else if (i && i.staple === 'Weekly') i.staple = '';
       break;
     }
     case 'setWeek':
@@ -153,7 +159,7 @@ async function sync() {
 }
 
 function describe(op) {
-  return { saveRecipe: 'Recipe ' + op.recipe?.name, setPhoto: 'Photo', removePhoto: 'Removing photo', addIngredient: 'Ingredient ' + op.name }[op.op] || op.op;
+  return { saveRecipe: 'Recipe ' + op.recipe?.name, setPhoto: 'Photo', removePhoto: 'Removing photo', setStaple: 'Weekly staple ' + op.name, addIngredient: 'Ingredient ' + op.name }[op.op] || op.op;
 }
 
 // ---- photos: kept in the sheet, cached on the phone ----
@@ -456,15 +462,26 @@ const SCREENS = {
           <button class="icon-btn" data-act="toggleWeek" data-name="${esc(r.name)}" aria-label="Remove ${esc(r.name)}">${ICON.x()}</button>
         </div>`).join('')}</div>`
         : '<div class="panel"><div class="grow small">Nothing picked yet. Tap + on a meal to add it.</div><a class="btn secondary" href="#meals">Meals</a></div>'}
-      ${weekly.length ? `<div class="panel">
-        <div class="grow"><div class="title">Weekly staples</div><div class="small">${esc(listText(weekly))}</div></div>
+      <div class="panel">
+        <div class="grow"><div class="title">Weekly staples</div><div class="small">${weekly.length ? esc(listText(weekly)) : 'None yet'}</div></div>
+        <button class="btn secondary" data-act="staples" aria-expanded="${ui.staples}">${ui.staples ? 'Done' : 'Edit'}</button>
         <button class="switch" role="switch" aria-checked="${data.week.weekly}" aria-label="Include weekly staples" data-act="weekly"></button>
+      </div>
+      ${ui.staples ? `<div class="panel" style="flex-direction:column;align-items:stretch">
+        ${weekly.length ? `<div class="chips wrap">${weekly.map((n) => `<span class="tag">${esc(n)}<button data-act="unstaple" data-name="${esc(n)}" aria-label="Remove ${esc(n)}">${ICON.x(14)}</button></span>`).join('')}</div>` : ''}
+        <form class="field" data-submit="staple" style="padding-right:4px">
+          <input id="staple" type="text" placeholder="Add a weekly staple" aria-label="Add a weekly staple" autocomplete="off" list="staple-list">
+          <button class="icon-btn add-extra" aria-label="Add staple">${ICON.plus('currentColor', 18)}</button>
+          <datalist id="staple-list">${data.ingredients.filter((i) => i.staple !== 'Weekly').map((i) => `<option value="${esc(i.name)}">`).join('')}</datalist>
+        </form>
+        ${ui.stapleNew ? `<div><div class="small" style="margin-bottom:8px">Which aisle is "${esc(ui.stapleNew)}" in?</div>
+          <div class="chips wrap">${aisles().map((c) => `<button class="chip" data-act="stapleCat" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>` : ''}
       </div>` : ''}
       ${sugg.length ? `<div class="stack" style="gap:10px">
         <div><h2>Goes with this week</h2><p class="small">Uses up the ${esc(joinAnd(shared))} I'm buying</p></div>
         <div class="grid">${sugg.map((s) => card(s.r)).join('')}</div>
       </div>` : ''}
-      ${rs.length || data.shop.extras.length ? '<button class="btn secondary block" data-act="newWeek">Start a new week</button>' : ''}`;
+      ${rs.length || data.shop.extras.length ? '<button class="btn secondary block" data-act="newWeek">Reset</button>' : ''}`;
   },
 
   shop() {
@@ -626,7 +643,7 @@ const ACTIONS = {
   weekly: () => act({ op: 'setWeek', recipes: data.week.recipes, weekly: !data.week.weekly }),
   newWeek: () => {
     const n = data.week.recipes.length;
-    if (confirm(`Start a new week? ${n ? `The ${n} meal${n > 1 ? 's' : ''} get logged as had, and ` : ''}the week and shopping list are cleared.`)) {
+    if (confirm(`Reset this week? ${n ? `The ${n} meal${n > 1 ? 's' : ''} get logged as had, and ` : ''}the week and shopping list are cleared.`)) {
       act({ op: 'newWeek', date: new Date().toISOString().slice(0, 10) });
     }
   },
@@ -642,6 +659,14 @@ const ACTIONS = {
     if (data.shop.extras.includes(n)) return ACTIONS.unextra(el);
     if (el.getAttribute('aria-pressed') === 'true') return toast(`${n} is already on the list from a meal`);
     act({ op: 'setShop', extras: [...data.shop.extras, n], ticked: data.shop.ticked.filter((x) => x !== n) });
+  },
+  staples: () => { ui.staples = !ui.staples; ui.stapleNew = ''; render(); },
+  unstaple: (el) => act({ op: 'setStaple', name: el.dataset.name, on: false }),
+  stapleCat: (el) => {
+    const name = ui.stapleNew;
+    ui.stapleNew = '';
+    act({ op: 'addIngredient', name, category: el.dataset.v });
+    act({ op: 'setStaple', name, on: true });
   },
   need: (el) => act({ op: 'setShop', extras: [...data.shop.extras, el.dataset.name], ticked: data.shop.ticked }),
   checkOpen: () => { ui.checkOpen = !ui.checkOpen; render(); },
@@ -750,6 +775,15 @@ const SUBMITS = {
     const name = known ? known.name : raw[0].toUpperCase() + raw.slice(1);
     if (!data.shop.extras.includes(name)) act({ op: 'setShop', extras: [...data.shop.extras, name], ticked: data.shop.ticked.filter((x) => x !== name) });
     document.getElementById('extra')?.focus();
+  },
+  staple: (form) => {
+    const raw = form.querySelector('input').value.trim().replace(/,/g, '');
+    if (!raw) return;
+    const known = data.ingredients.find((i) => lc(i.name) === lc(raw));
+    if (!known) { ui.stapleNew = raw[0].toUpperCase() + raw.slice(1); return render(); }   // new: ask which aisle first
+    ui.stapleNew = '';
+    act({ op: 'setStaple', name: known.name, on: true });
+    document.getElementById('staple')?.focus();
   },
   settings: (form) => {
     config = { key: form.key.value.trim() };

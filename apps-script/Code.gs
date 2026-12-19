@@ -201,6 +201,17 @@ const OPS = {
     if (i >= 0 && head.Photo) recipes.getRange(i + 2, head.Photo).setValue('');
   },
 
+  setStaple(op) {
+    // the Staple column: 'Weekly' on or off for one ingredient (a 'Check' staple becomes Weekly when turned on)
+    const sheet = sheet_('Ingredients');
+    const head = header_(sheet);
+    const i = column_(sheet, head.Name).map((n) => n.toLowerCase()).indexOf(String(op.name).toLowerCase());
+    if (i < 0 || !head.Staple) throw new Error('No ingredient called "' + op.name + '"');
+    const cell = sheet.getRange(i + 2, head.Staple);
+    if (op.on) cell.setValue('Weekly');
+    else if (str_(cell.getValue()) === 'Weekly') cell.setValue('');
+  },
+
   setWeek(op) {
     replaceRows_('Week', op.recipes.map((r) => [r]));
     setSetting_('Weekly staples', op.weekly ? 'On' : 'Off');
