@@ -31,6 +31,7 @@ function doGet(e) {
     if (e.parameter.action === 'photos') {
       return { photos: getPhotos_(String(e.parameter.ids || '').split(',').filter(String)) };
     }
+    if (e.parameter.action === 'inspiration') return inspiration_();
     return getAll_();
   });
 }
@@ -101,6 +102,7 @@ function getAll_() {
   rows_('Settings').forEach((r) => { settings[str_(r.Setting)] = str_(r.Value); });
   const shop = rows_('Shop');
   return {
+    sheetUrl: SpreadsheetApp.getActive().getUrl(),
     recipes,
     ingredients,
     categories,
@@ -122,6 +124,13 @@ function getPhotos_(ids) {
     if (i >= 0) out[id] = sheet.getRange(i + 2, 3, 1, sheet.getLastColumn() - 2).getValues()[0].join('');
   });
   return out;
+}
+
+// my Inspiration tab (ideas to review), read by tools/inspiration.py
+function inspiration_() {
+  const values = sheet_('Inspiration').getDataRange().getValues();
+  const head = values.shift().map(str_);
+  return { head, rows: values.map((r, i) => ({ row: i + 2, values: r.map(str_) })) };
 }
 
 // ---- writing ----
@@ -203,6 +212,15 @@ const OPS = {
     const i = column_(sheet, head.Name).indexOf(op.recipe);
     if (i < 0) throw new Error('No recipe called "' + op.recipe + '"');
     sheet.getRange(i + 2, head.Category).setValue(clean_(op.category));
+  },
+
+  setInspiration(op) {
+    // one cell of the Inspiration tab, e.g. the add flag set to 'Added' once the recipe is in
+    const sheet = sheet_('Inspiration');
+    const col = header_(sheet)[op.column];
+    if (!col) throw new Error('No column "' + op.column + '" in Inspiration');
+    if (!(op.row >= 2 && op.row <= sheet.getLastRow())) throw new Error('No row ' + op.row + ' in Inspiration');
+    sheet.getRange(op.row, col).setValue(op.value);
   },
 
   setStaple(op) {

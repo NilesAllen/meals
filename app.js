@@ -549,7 +549,8 @@ const SCREENS = {
         <button class="btn block">Save</button>
       </form>
       ${config ? `<div class="panel"><div class="grow small">${lastSync ? 'Last synced ' + esc(new Date(lastSync).toLocaleString()) : 'Not synced yet'}${queue.length ? ` · ${queue.length} waiting` : ''}</div>
-        <button class="btn secondary" data-act="syncNow">Sync now</button></div>` : ''}`;
+        <button class="btn secondary" data-act="syncNow">Sync now</button></div>` : ''}
+      ${config && data.sheetUrl ? `<a class="btn secondary block" href="${esc(data.sheetUrl)}" target="_blank" rel="noopener">${ICON.link}Open the Google Sheet</a>` : ''}`;
   },
 };
 
