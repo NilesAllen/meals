@@ -8,7 +8,7 @@ A phone web app for planning the week's meals and shopping for them. The data li
 
 ## Sheet tabs
 
-Recipes, Ingredients, Categories hold the data. The script adds Week, Shop, Settings, History (meals had, for "Not had lately") and Photos (each photo as text split across cells, so everything stays in the one sheet).
+Recipes, Ingredients, Categories hold the data. The script adds Week, Shop, Settings and Photos (each photo as text split across cells, so everything stays in the one sheet).
 
 ## Setup
 

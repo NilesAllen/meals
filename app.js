@@ -25,7 +25,7 @@ const API = 'https://script.google.com/macros/s/AKfycbwoYwJ__9tUM32euRDWpEPRBHj5
 const TYPES = ['Heavy', 'Light', 'Quick', 'Breakfast', 'Dessert'];
 // placeholder colours: the background's bands, softened
 const SWATCHES = ['#ffe3b8', '#c9e2f9', '#ffc9b6', '#e2d2fb', '#d3f4f8', '#ffd5bb'];
-const EMPTY = { recipes: [], ingredients: [], categories: [], week: { recipes: [], weekly: true }, shop: { extras: [], ticked: [] }, lastHad: {} };
+const EMPTY = { recipes: [], ingredients: [], categories: [], week: { recipes: [], weekly: true }, shop: { extras: [], ticked: [] } };
 
 let config = store.get('config', null); // { key }
 let snapshot = store.get('data', null); // last copy from the sheet
@@ -50,7 +50,6 @@ function applyOp(d, op) {
       else d.recipes.push(next);
       if (op.original && op.original !== r.name) {
         d.week.recipes = d.week.recipes.map((n) => (n === op.original ? r.name : n));
-        if (d.lastHad[op.original]) d.lastHad[r.name] = d.lastHad[op.original];
       }
       break;
     }
@@ -85,8 +84,7 @@ function applyOp(d, op) {
     case 'setShop':
       d.shop = { extras: [...op.extras], ticked: [...op.ticked] };
       break;
-    case 'newWeek':
-      d.week.recipes.forEach((n) => { d.lastHad[n] = op.date; });
+    case 'newWeek':   // older copies of the app
       d.week = { recipes: [], weekly: d.week.weekly };
       d.shop = { extras: [], ticked: [] };
       break;
@@ -313,7 +311,7 @@ function suggestions() {
       return { r, shared, score: shared.reduce((s, n) => s + 1 / freq.get(lc(n)), 0) };
     })
     .filter((x) => x.shared.length)
-    .sort((a, b) => b.score - a.score || (data.lastHad[a.r.name] || '').localeCompare(data.lastHad[b.r.name] || ''))
+    .sort((a, b) => b.score - a.score || a.r.name.localeCompare(b.r.name))
     .slice(0, 4);
 }
 
@@ -431,14 +429,13 @@ const SCREENS = {
     const r = recipeByName(name);
     if (!r) return `<a class="icon-btn back" href="#meals" aria-label="Back">${ICON.back}</a><p class="empty-state">That recipe isn't here any more.</p>`;
     const on = inWeek(r.name);
-    const had = data.lastHad[r.name];
     return `
       <div class="between" style="align-items:center">
         <a class="icon-btn back" href="#meals" aria-label="Back">${ICON.back}</a>
         <a class="btn secondary" href="#edit/${enc(r.name)}">Edit</a>
       </div>
       ${r.photo ? `<button class="hero-btn" data-act="zoom" data-photo-id="${esc(r.photo)}" aria-label="Enlarge photo">${pic(r, 'hero')}</button>` : pic(r, 'hero')}
-      <div><h1>${esc(r.name)}</h1><p class="sub">${esc([subline(r), r.tier && r.tier + ' tier'].filter(Boolean).join(' · '))}${had ? ' · last had ' + esc(niceDate(had)) : ''}</p></div>
+      <div><h1>${esc(r.name)}</h1><p class="sub">${esc([subline(r), r.tier && r.tier + ' tier'].filter(Boolean).join(' · '))}</p></div>
       <div class="row" style="flex-wrap:wrap">
         <button class="btn ${on ? 'secondary' : ''}" data-act="toggleWeek" data-name="${esc(r.name)}">${on ? ICON.check('currentColor', 18) + 'In this week' : ICON.plus('currentColor', 18) + 'Add to this week'}</button>
         ${r.link ? `<a class="btn secondary" href="${esc(openUrl(r.link))}" target="_blank" rel="noopener">${ICON.link}${/instagram\.com/.test(r.link) ? 'Open in Instagram' : 'Open link'}</a>` : ''}
@@ -481,7 +478,7 @@ const SCREENS = {
         <div><h2>Goes with this week</h2><p class="small">Uses up the ${esc(joinAnd(shared))} I'm buying</p></div>
         <div class="grid">${sugg.map((s) => card(s.r)).join('')}</div>
       </div>` : ''}
-      ${rs.length || data.shop.extras.length ? '<button class="btn secondary block" data-act="newWeek">Reset</button>' : ''}`;
+      ${rs.length || data.shop.extras.length ? '<button class="btn secondary block" data-act="resetWeek">Reset</button>' : ''}`;
   },
 
   shop() {
@@ -641,11 +638,10 @@ const ACTIONS = {
     act({ op: 'setWeek', recipes, weekly: data.week.weekly });
   },
   weekly: () => act({ op: 'setWeek', recipes: data.week.recipes, weekly: !data.week.weekly }),
-  newWeek: () => {
-    const n = data.week.recipes.length;
-    if (confirm(`Reset this week? ${n ? `The ${n} meal${n > 1 ? 's' : ''} get logged as had, and ` : ''}the week and shopping list are cleared.`)) {
-      act({ op: 'newWeek', date: new Date().toISOString().slice(0, 10) });
-    }
+  resetWeek: () => {
+    if (!confirm('Reset? This clears the week and the shopping list.')) return;
+    act({ op: 'setWeek', recipes: [], weekly: data.week.weekly });
+    act({ op: 'setShop', extras: [], ticked: [] });
   },
   tick: (el) => {
     const n = el.dataset.name;
@@ -826,10 +822,6 @@ function listText(names) {
 
 function joinAnd(xs) {
   return xs.length > 1 ? xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1] : xs[0] || '';
-}
-
-function niceDate(iso) {
-  return new Date(iso + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function cleanLink(link) {

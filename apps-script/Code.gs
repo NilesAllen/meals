@@ -10,7 +10,6 @@ const TABS = {
   Week: ['Recipe'],
   Shop: ['Item', 'Extra', 'Ticked'],
   Settings: ['Setting', 'Value'],
-  History: ['Date', 'Recipe'],
   Photos: ['Id', 'Recipe', 'Data'],
 };
 const CHUNK = 45000; // a cell holds 50,000 characters; photos are split across cells
@@ -100,12 +99,6 @@ function getAll_() {
   const settings = {};
   rows_('Settings').forEach((r) => { settings[str_(r.Setting)] = str_(r.Value); });
   const shop = rows_('Shop');
-  const lastHad = {};
-  rows_('History').forEach((r) => {
-    const d = r.Date instanceof Date ? r.Date.toISOString().slice(0, 10) : str_(r.Date);
-    const name = str_(r.Recipe);
-    if (name && (!lastHad[name] || d > lastHad[name])) lastHad[name] = d;
-  });
   return {
     recipes,
     ingredients,
@@ -115,7 +108,6 @@ function getAll_() {
       extras: shop.filter((r) => str_(r.Extra) === 'Y').map((r) => str_(r.Item)),
       ticked: shop.filter((r) => str_(r.Ticked) === 'Y').map((r) => str_(r.Item)),
     },
-    lastHad,
   };
 }
 
@@ -224,20 +216,15 @@ const OPS = {
     replaceRows_('Shop', Object.keys(items).map((k) => items[k]));
   },
 
-  newWeek(op) {
-    const date = new Date(op.date + 'T12:00:00');
-    const had = rows_('Week').map((r) => [date, str_(r.Recipe)]).filter((r) => r[1]);
-    if (had.length) {
-      const h = sheet_('History');
-      h.getRange(h.getLastRow() + 1, 1, had.length, 2).setValues(had);
-    }
+  newWeek() {
+    // kept for older copies of the app: clears the week and shop list, no history
     replaceRows_('Week', []);
     replaceRows_('Shop', []);
   },
 };
 
 function renameEverywhere_(from, to) {
-  ['Week', 'History', 'Photos'].forEach((tab) => {
+  ['Week', 'Photos'].forEach((tab) => {
     const sheet = sheet_(tab);
     const col = tab === 'Week' ? 1 : 2;
     if (sheet.getLastRow() < 2) return;

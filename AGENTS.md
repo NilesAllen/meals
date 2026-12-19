@@ -6,9 +6,9 @@ Mock-up: https://claude.ai/artifact/VKbhyiJMyyDQD5bDq5mJHk
 
 ## Layout
 - Repo https://github.com/NilesAllen/meals (public, so GitHub Pages hosts it free). Workspace folder above it (`../`) holds the repo and, if needed, `../meals_venv/` (kept outside the repo so backups skip it).
-- Data lives in the Google Sheet (Recipes, Ingredients with category, low FODMAP and staple, Categories with shop order; plus Week, Shop, Settings, History, Photos tabs the script adds). Photos are stored in the sheet too, so the script needs access to that one sheet only (`@OnlyCurrentDoc`). The app reaches the sheet only through that script, which rejects requests without my key. The app works offline and syncs when back online.
+- Data lives in the Google Sheet (Recipes, Ingredients with category, low FODMAP and staple, Categories with shop order; plus Week, Shop, Settings, Photos tabs the script adds). Photos are stored in the sheet too, so the script needs access to that one sheet only (`@OnlyCurrentDoc`). The app reaches the sheet only through that script, which rejects requests without my key. The app works offline and syncs when back online.
 - No build step: plain HTML/CSS/JS served by GitHub Pages. Setup steps in README.md.
-- Later: an Ideas list of new recipes to approve; history beyond "Not had lately".
+- Later: an Ideas list of new recipes to approve. No history of meals had: I don't want it.
 - Source of the original data: `D:/My Drive/Backup/Spreadsheets/Current/Excel/Misc/Meals.xlsm` — read-only, never modify it.
 
 ## Rules

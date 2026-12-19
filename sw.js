@@ -1,6 +1,6 @@
 // Keeps the app working offline: app files come fresh from the network when it answers within a few seconds,
 // else from the saved copy. Bump VERSION when the list of files changes.
-const VERSION = 'v14';
+const VERSION = 'v15';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'bg.svg', 'backdrop.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 const CACHE = 'meals-' + VERSION;
 
