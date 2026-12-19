@@ -410,10 +410,11 @@ const SCREENS = {
       </div>
       <label class="field">${ICON.search}<input id="q" type="search" placeholder="Search meals or ingredients" value="${esc(ui.q)}" data-input="search" aria-label="Search meals or ingredients"></label>
       <div class="scroller"><div class="seg">${['All', ...TYPES].map((t) => `<button data-act="type" data-v="${t}" aria-pressed="${ui.type === t}">${t}</button>`).join('')}</div></div>
-      <div class="row">
+      <div class="row" style="flex-wrap:wrap">
         ${menu('cuisine', 'Cuisine: ' + (ui.cuisine || 'Any'), [['', 'Any'], ...cuisines().map((c) => [c, c])], ui.cuisine)}
         ${tiers().length ? menu('tier', 'Tier: ' + (ui.tier || 'Any'), [['', 'Any'], ...tiers().map((t) => [t, t])], ui.tier) : ''}
         ${menu('sort', 'Sort: ' + SORTS[ui.sort], Object.entries(SORTS), ui.sort)}
+        ${ui.type !== 'All' || ui.cuisine || ui.tier || ui.q ? `<button class="menu-btn" data-act="reset">${ICON.x(16)}Reset</button>` : ''}
       </div>
       <div id="grid">${mealsGrid()}</div>`;
   },
@@ -607,6 +608,7 @@ function ingOptions() {
 
 const ACTIONS = {
   type: (el) => { ui.type = el.dataset.v; render(); },
+  reset: () => { Object.assign(ui, { type: 'All', cuisine: '', tier: '', q: '', open: '' }); render(); },
   toggleWeek: (el) => {
     const n = el.dataset.name;
     const recipes = inWeek(n) ? data.week.recipes.filter((x) => x !== n) : [...data.week.recipes, n];
